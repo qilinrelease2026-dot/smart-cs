@@ -90,8 +90,8 @@ class OzonAdapter(PlatformAdapter):
         if not external_user_id:
             raise RuntimeError("缺少 chat_id，无法通过 Ozon 回复客户")
 
-        # TODO: 按官方文档核对路径（可能为 /v2/chat/send/message）
-        url = "https://api-seller.ozon.ru/v2/chat/send/message"
+        # TODO: 按官方文档核对 SEND_MESSAGE_PATH（当前为 /v2/chat/send/message）
+        url = f"{OZON_API_BASE}{SEND_MESSAGE_PATH}"
         body = {"chat_id": external_user_id, "text": text}
         req = request.Request(
             url,
