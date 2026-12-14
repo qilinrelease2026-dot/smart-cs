@@ -88,28 +88,40 @@ def mobile_page(request: Request):
 <title>手机扫码进后台</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <style>
-:root{{--bg:#0b0d12;--panel:#131720;--line:#252b39;--text:#e8ecf4;--muted:#8b94a8;--accent:#5b8cff}}
-*{{box-sizing:border-box}}body{{margin:0;min-height:100vh;background:var(--bg);color:var(--text);
+*{{box-sizing:border-box}}body{{margin:0;min-height:100vh;background:#f4f6fa;color:#1e2733;
 font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif;display:flex;align-items:center;
-justify-content:center;padding:24px}}.box{{width:100%;max-width:520px;background:var(--panel);
-border:1px solid var(--line);border-radius:18px;padding:32px;text-align:center}}
-h1{{font-size:22px;margin:0 0 8px}}p{{color:var(--muted);font-size:14px;line-height:1.8;margin:0 0 20px}}
-.qr{{width:248px;height:248px;background:#fff;border-radius:14px;padding:10px;margin:0 auto 20px;display:block}}
-.addr{{display:block;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--accent);
-text-decoration:none;font-family:ui-monospace,monospace;font-size:14px;margin-bottom:10px;word-break:break-all}}
-.addr:hover{{border-color:var(--accent)}}.muted{{color:var(--muted)}}
-ol{{text-align:left;color:var(--muted);font-size:13px;line-height:2;padding-left:22px;margin:18px 0 0}}
-b{{color:var(--text)}}
+justify-content:center;padding:20px}}.box{{width:100%;max-width:500px;background:#fff;
+border:1px solid #e4e9f2;border-radius:20px;padding:30px 26px;text-align:center;box-shadow:0 12px 40px rgba(35,60,110,.08)}}
+h1{{font-size:24px;margin:0 0 6px}}.lead{{color:#6b7688;font-size:15px;line-height:1.7;margin:0 0 22px}}
+.qrwrap{{background:#fff;border:2px solid #d9e4ff;border-radius:16px;padding:14px;width:250px;margin:0 auto 8px}}
+.qr{{width:100%;height:auto;display:block;border-radius:8px}}
+.hintline{{color:#12a06e;font-size:14px;font-weight:600;margin:14px 0 4px}}
+.steps{{text-align:left;background:#f3f6fb;border-radius:14px;padding:18px 20px;margin:20px 0}}
+.steps .s{{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px;font-size:14px;line-height:1.6}}
+.steps .s:last-child{{margin-bottom:0}}
+.steps .num{{flex:0 0 28px;height:28px;border-radius:50%;background:#3f6fe8;color:#fff;display:flex;
+align-items:center;justify-content:center;font-weight:700;font-size:14px}}
+.steps b{{color:#1e2733}}.steps span{{color:#6b7688}}
+.addr{{display:block;padding:11px;border:1px solid #e4e9f2;border-radius:10px;color:#3f6fe8;
+font-size:13px;margin-bottom:8px;word-break:break-all;text-decoration:none}}
+.muted{{color:#6b7688;font-size:13px}}
+.warn{{background:#fff8e8;border:1px solid #ffe3a8;border-radius:12px;padding:14px 16px;
+color:#8a6200;font-size:13px;line-height:1.8;text-align:left;margin-top:16px}}
+.foot{{border-top:1px solid #e4e9f2;margin-top:20px;padding-top:16px;color:#6b7688;font-size:13px;line-height:1.8}}
+.foot a{{color:#3f6fe8;font-weight:600}}
 </style></head><body><div class="box">
 <h1>📱 手机扫码进后台</h1>
-<p>手机与电脑连<b>同一个 WiFi</b>，用手机相机扫下面的码。<br>电脑关机或断网后手机就打不开——需要随时随地用，请把服务部署到云服务器。</p>
-<img class="qr" alt="扫码地址" src="/api/mobile/qr.png?url={first}">
+<p class="lead">照着下面 3 步做，30 秒就能在手机上用。</p>
+<div class="qrwrap"><img class="qr" alt="扫码地址" src="/api/mobile/qr.png?url={first}"></div>
+<div class="hintline">✓ 已自动生成专属二维码</div>
+<div class="steps">
+  <div class="s"><div class="num">1</div><div><b>手机连上电脑所在的 WiFi</b><br><span>手机和电脑必须在同一个网络，否则扫不开。</span></div></div>
+  <div class="s"><div class="num">2</div><div><b>用手机相机扫上面的码</b><br><span>微信或浏览器扫码都行，扫完会在手机浏览器打开。</span></div></div>
+  <div class="s"><div class="num">3</div><div><b>输入账号密码登录</b><br><span>和电脑端一样：admin / admin123。想像 App 一样用，浏览器菜单里点「添加到主屏幕」。</span></div></div>
+</div>
 {cards}
-<ol>
-<li>扫码后在手机浏览器打开，账号密码与电脑端相同</li>
-<li>想像 App 一样用：浏览器菜单 → <b>添加到主屏幕</b></li>
-<li>买家端不用装任何东西，独立站挂件在手机上是自适应的</li>
-</ol>
+<div class="warn">⚠️ 电脑关机、或手机换成流量（4G/5G）就打不开了。要在外面随时用，需要部署到服务器——不会弄发邮件问我。</div>
+<div class="foot">卡住了？发邮件到 <a href="mailto:majiaao@kylinmake.cn">majiaao@kylinmake.cn</a>，一般当天回复。</div>
 </div></body></html>""")
 
 
@@ -118,8 +130,8 @@ MANIFEST = """{
   "short_name": "智能客服",
   "start_url": "/admin",
   "display": "standalone",
-  "background_color": "#0b0d12",
-  "theme_color": "#5b8cff",
+  "background_color": "#f4f6fa",
+  "theme_color": "#3f6fe8",
   "icons": [
     {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
     {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"}
