@@ -338,7 +338,7 @@
           <h3>四、手机怎么用（不用装 App）</h3>
           <ol>
             <li>手机和电脑连<b>同一个 WiFi</b>。</li>
-            <li>在<b>电脑</b>浏览器打开 <code>http://localhost:8765/mobile</code>，页面上有一个二维码。</li>
+            <li>在<b>电脑</b>浏览器打开 <code id="mobileUrl">http://localhost:8765/mobile</code>，页面上有一个二维码。</li>
             <li>用<b>手机相机</b>扫这个码 → 手机浏览器打开后台 → 浏览器菜单里选「添加到主屏幕」。</li>
             <li>以后在手机上点图标就能进，跟 App 一样。账号密码和电脑端相同。</li>
           </ol>
@@ -710,6 +710,9 @@ async function loadAll(){
   document.getElementById('sMsg').textContent = stats.messages;
   TENANT = me;
   const origin = location.origin;
+  // 手机扫码地址跟随当前端口，避免写死 8765 导致换端口后打不开
+  const mobileUrl = document.getElementById('mobileUrl');
+  if (mobileUrl) mobileUrl.textContent = origin + '/mobile';
   const embed = '<script src="'+origin+'/widget.js" data-key="'+me.widget_key+'"><\/script>';
   document.getElementById('installCode').textContent = embed;
   document.getElementById('setName').value = me.name || '';

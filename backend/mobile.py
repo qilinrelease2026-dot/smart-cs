@@ -117,7 +117,7 @@ color:#8a6200;font-size:13px;line-height:1.8;text-align:left;margin-top:16px}}
 <div class="steps">
   <div class="s"><div class="num">1</div><div><b>手机连上电脑所在的 WiFi</b><br><span>手机和电脑必须在同一个网络，否则扫不开。</span></div></div>
   <div class="s"><div class="num">2</div><div><b>用手机相机扫上面的码</b><br><span>微信或浏览器扫码都行，扫完会在手机浏览器打开。</span></div></div>
-  <div class="s"><div class="num">3</div><div><b>输入账号密码登录</b><br><span>和电脑端一样：admin / admin123。想像 App 一样用，浏览器菜单里点「添加到主屏幕」。</span></div></div>
+  <div class="s"><div class="num">3</div><div><b>输入账号密码登录</b><br><span>和电脑端一样。演示账号 admin / admin123（正式使用前请在「店铺设置」改密码）。想当 App 用，浏览器菜单里点「添加到主屏幕」。</span></div></div>
 </div>
 {cards}
 <div class="warn">⚠️ 电脑关机、或手机换成流量（4G/5G）就打不开了。要在外面随时用，需要部署到服务器——不会弄发邮件问我。</div>
