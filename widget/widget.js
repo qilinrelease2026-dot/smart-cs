@@ -20,13 +20,52 @@
     localStorage.setItem('cs_visitor_id', VISITOR);
   }
   var CHANNEL = script.getAttribute('data-channel') || 'widget';
+  // 界面语言：data-lang="zh|en|ru"，默认中文，向后兼容现有接入代码。
+  var LANG = script.getAttribute('data-lang') || 'zh';
+  if (['zh', 'en', 'ru'].indexOf(LANG) < 0) LANG = 'zh';
   var lastPollId = 0;          // 已收到的最后一条人工消息 id
   var pollTimer = null;        // 人工接管后的轮询句柄
   var humanMode = false;
 
+  // 挂件界面文案三语。注意：AI 的答复正文由服务端按知识库语言生成，
+  // 这里只负责"界面"文字（欢迎语前缀 / 按钮 / 提示 / 状态）。
+  var UI = {
+    zh: {
+      onlineAgent: '在线客服', greeting: '您好！有什么可以帮您？',
+      title: '通常几分钟内回复', humanTag: '转人工', close: '关闭',
+      placeholder: '输入您的问题…', send: '发送', online: '在线咨询',
+      aiLabel: '【AI 智能助手】', history: '已为您同步历史对话记录，人工接入时无需重复描述。',
+      humanDone: '人工客服已收到，正在为您处理…', humanOnline: '人工客服 · 在线',
+      humanPrefix: '人工客服 · ', handoff: '已转人工 · 原因：',
+      handoffTail: '（历史记录已同步，请稍候）',
+      fail: '抱歉，服务暂时不可用，请稍后再试。', netfail: '网络异常，请稍后再试。'
+    },
+    en: {
+      onlineAgent: 'Support', greeting: 'Hi! How can we help you today?',
+      title: 'Usually replies in a few minutes', humanTag: 'Human agent', close: 'Close',
+      placeholder: 'Type your question…', send: 'Send', online: 'Chat with us',
+      aiLabel: '[AI Assistant]', history: 'We have synced your chat history, no need to repeat.',
+      humanDone: 'Your message reached our agent, please hold on…', humanOnline: 'Agent · Online',
+      humanPrefix: 'Agent · ', handoff: 'Transferred to human · Reason: ',
+      handoffTail: ' (history synced, please wait)',
+      fail: 'Sorry, service is temporarily unavailable. Please try again.', netfail: 'Network error, please retry.'
+    },
+    ru: {
+      onlineAgent: 'Поддержка', greeting: 'Здравствуйте! Чем можем помочь?',
+      title: 'Обычно отвечаем за пару минут', humanTag: 'Оператор', close: 'Закрыть',
+      placeholder: 'Напишите ваш вопрос…', send: 'Отправить', online: 'Начать чат',
+      aiLabel: '[ИИ-помощник]', history: 'История диалога загружена — повторять не нужно.',
+      humanDone: 'Оператор получил сообщение, пожалуйста, подождите…', humanOnline: 'Оператор · Онлайн',
+      humanPrefix: 'Оператор · ', handoff: 'Передано оператору · Причина: ',
+      handoffTail: ' (история загружена, подождите)',
+      fail: 'Извините, сервис временно недоступен. Попробуйте позже.', netfail: 'Ошибка сети, попробуйте ещё раз.'
+    }
+  };
+  function L(key) { return UI[LANG][key]; }
+
   var CFG = {
-    name: '在线客服', greeting: '您好！有什么可以帮您？',
-    logo_url: '', agent_name: '在线客服', agent_title: '通常几分钟内回复',
+    name: L('onlineAgent'), greeting: L('greeting'),
+    logo_url: '', agent_name: L('onlineAgent'), agent_title: L('title'),
     theme_color: '#5b8cff', widget_position: 'right',
     show_ai_label: true
   };
@@ -58,14 +97,14 @@
         '<div style="flex:1;min-width:0">' +
           '<b id="cs-agent"></b><span id="cs-title"></span>' +
         '</div>' +
-        '<button id="cs-human-tag" title="一键转接人工客服">转人工</button>' +
-        '<button id="cs-close" title="关闭" style="border:none;background:transparent;color:#fff;font-size:20px;line-height:1;cursor:pointer">×</button>' +
+        '<button id="cs-human-tag" title="' + L('humanTag') + '">' + L('humanTag') + '</button>' +
+        '<button id="cs-close" title="' + L('close') + '" style="border:none;background:transparent;color:#fff;font-size:20px;line-height:1;cursor:pointer">×</button>' +
       '</div>' +
       '<div id="cs-msg"></div>' +
-      '<div id="cs-input"><input id="cs-text" placeholder="输入您的问题…" maxlength="300">' +
-      '<button id="cs-send">发送</button></div>' +
+      '<div id="cs-input"><input id="cs-text" placeholder="' + L('placeholder') + '" maxlength="300">' +
+      '<button id="cs-send">' + L('send') + '</button></div>' +
     '</div>' +
-    '<button id="cs-btn" title="在线咨询"></button>';
+    '<button id="cs-btn" title="' + L('online') + '"></button>';
   document.body.appendChild(wrap);
 
   var panel = document.getElementById('cs-panel');
@@ -96,7 +135,7 @@
         'white-space:nowrap;transition:.15s}',
       '#cs-human-tag:hover{background:#fff;color:var(--cs-color)}',
       '#cs-msg .m.human{background:#fff8ec;border:1px solid #ffd89b;color:#6b4a12;border-bottom-left-radius:3px}',
-      '#cs-msg .m.human::before{content:"人工客服 · ";font-weight:700;color:#b87400}',
+      '#cs-msg .m.human::before{content:var(--cs-human-prefix,"人工客服 · ");font-weight:700;color:#b87400}',
       '#cs-msg .sys{max-width:92%;align-self:center;text-align:center;background:rgba(91,140,255,.08);',
         'color:#5b6b85;font-size:11px;padding:7px 11px;border-radius:9px;margin-bottom:10px;',
         'border:1px dashed rgba(91,140,255,.3)}',
@@ -125,6 +164,7 @@
     document.getElementById('cs-avatar').innerHTML = avatarHTML(38);
     document.getElementById('cs-agent').textContent = CFG.agent_name;
     titleEl.textContent = CFG.agent_title;
+    wrap.style.setProperty('--cs-human-prefix', '"' + L('humanPrefix') + '"');
     if (CFG.widget_position === 'left') wrap.style.alignItems = 'flex-start';
   }
 
@@ -137,22 +177,26 @@
   }
 
   function greetingText() {
-    var base = CFG.greeting || '您好！有什么可以帮您？';
+    var base = CFG.greeting || L('greeting');
+    // 非中文界面、且服务端给的是内置中文默认欢迎语时，换成对应语言欢迎语；
+    // 卖家自定义过的欢迎语一律保留，尊重卖家话术。
+    if (LANG !== 'zh' && base === '您好！有什么可以帮您？') base = L('greeting');
     // 合规：默认明示 AI 身份（《AI生成合成内容标识办法》要求）。
     // 卖家可在后台关闭欢迎语前缀；关闭后由卖家自行承担标识合规责任。
-    return (CFG.show_ai_label === false ? '' : '【AI 智能助手】') + base;
+    return (CFG.show_ai_label === false ? '' : L('aiLabel')) + base;
   }
   function open() {
     if (panel.style.display === 'flex') { panel.style.display = 'none'; return; }
     panel.style.display = 'flex';
     if (!msgBox.children.length) {
       addMsg('bot', greetingText());
-      addMsg('sys', '已为您同步历史对话记录，人工接入时无需重复描述。');
+      addMsg('sys', L('history'));
     }
   }
   btn.onclick = open;
   document.getElementById('cs-close').onclick = function () { panel.style.display = 'none'; };
   document.getElementById('cs-human-tag').onclick = function () {
+    // 转人工关键词必须用中文发给服务端（后端 handoff_reason 按中文识别）
     text.value = '转人工';
     send();
   };
@@ -161,7 +205,7 @@
   function startPolling() {
     if (humanMode) return;
     humanMode = true;
-    titleEl.textContent = '人工客服 · 在线';
+    titleEl.textContent = L('humanOnline');
     function poll() {
       if (!humanMode) return;
       fetch(API + '/api/widget/poll?key=' + encodeURIComponent(KEY) +
@@ -198,22 +242,22 @@
       })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
-        if (!res.ok) { addMsg('bot', res.d.answer || '抱歉，服务暂时不可用，请稍后再试。'); return; }
+        if (!res.ok) { addMsg('bot', res.d.answer || L('fail')); return; }
         // 人工已接管的追问：不显示 bot 气泡（否则会闪一条带 AI 标识的话术），
         // 只提示等待真人，并继续轮询人工回复。
         if (res.d.waiting_human) {
-          addMsg('sys', '人工客服已收到，正在为您处理…');
+          addMsg('sys', L('humanDone'));
           startPolling();
           return;
         }
         addMsg('bot', res.d.answer);
         if (res.d.handoff) {
-          var reason = res.d.reason || '正在为您转接';
-          addMsg('sys', '已转人工 · 原因：' + reason + '（历史记录已同步，请稍候）');
+          var reason = res.d.reason || '';
+          addMsg('sys', L('handoff') + reason + L('handoffTail'));
           startPolling();
         }
       })
-      .catch(function () { addMsg('bot', '网络异常，请稍后再试。'); })
+      .catch(function () { addMsg('bot', L('netfail')); })
       .finally(function () { sendBtn.disabled = false; text.focus(); });
   }
   sendBtn.onclick = send;
@@ -229,6 +273,12 @@
         if (Object.prototype.hasOwnProperty.call(d, k) && d[k] !== undefined && d[k] !== null) {
           CFG[k] = d[k];
         }
+      }
+      // 非中文界面：服务端仍是内置中文默认值时，切到对应语言；
+      // 卖家自定义过的客服名/副标题保留原样（那是卖家的品牌信息）。
+      if (LANG !== 'zh') {
+        if (CFG.agent_name === '在线客服') CFG.agent_name = L('onlineAgent');
+        if (CFG.agent_title === '通常几分钟内回复') CFG.agent_title = L('title');
       }
       applyBrand();
       // 欢迎语用最新配置替换，保留 AI 身份标识
