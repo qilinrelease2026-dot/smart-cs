@@ -154,12 +154,12 @@ def mobile_page(request: Request):
   <div class="opt">
     <b>方案 A · 免费：装 Tailscale（推荐先试）</b>
     <p>这台电脑装一个 Tailscale 客户端，手机也装、登同一个账号。相当于拉了根加密网线，手机用流量在天涯海角都能连回这台电脑。<b>代价：电脑得开着。</b></p>
-    <p class="callout">装好后刷新本页，这里会自动出现异地二维码。不会装？双击运行安装包里的「一键配置远程访问.bat」，或直接问技术支持。</p>
+    <p class="callout">装好后刷新本页，这里会自动出现异地二维码。不会装？双击运行安装包里的 <code>setup-remote-access.bat</code>（即「一键配置远程访问」），或发邮件问技术支持。</p>
   </div>
   <div class="opt">
     <b>方案 B · 彻底：部署到云服务器</b>
     <p>把整套系统放到一台 24 小时开机的云服务器上（约 30–60 元/月），配好域名和 HTTPS。手机在任何地方、连电脑都能关。<b>这是"下班只带手机"的终局方案。</b></p>
-    <p class="callout">按仓库里的《云服务器部署指南.md》一步步做，或发邮件让技术支持帮你部署。</p>
+    <p class="callout">按安装包里的 <code>DEPLOY.md</code>（《云服务器部署指南》）一步步做，或发邮件让技术支持帮你部署。</p>
   </div>
 </div>"""
     return HTMLResponse(f"""<!DOCTYPE html>

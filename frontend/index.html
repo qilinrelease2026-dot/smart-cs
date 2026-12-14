@@ -1319,6 +1319,7 @@ var I18N = {
     ['.nav-item[data-page="install"]','🔌 Website Widget'],
     ['.nav-item[data-page="seats"]','👥 Agents'],
     ['.nav-item[data-page="conversations"]','💬 Conversations'],
+    ['.nav-item[data-page="settings"]','⚙️ Shop Settings'],
     ['#navPlatform','🏢 Platform Admin'],
     ['.support-card b','Need help?'],
     ['.support-card > div:not(.tip)','Support / Custom development'],
@@ -1490,6 +1491,7 @@ var I18N = {
     ['.nav-item[data-page="install"]','🔌 Виджет для сайта'],
     ['.nav-item[data-page="seats"]','👥 Операторы'],
     ['.nav-item[data-page="conversations"]','💬 Диалоги'],
+    ['.nav-item[data-page="settings"]','⚙️ Настройки магазина'],
     ['#navPlatform','🏢 Управление платформой'],
     ['.support-card b','Нужна помощь?'],
     ['.support-card > div:not(.tip)','Поддержка / разработка на заказ'],
@@ -1657,6 +1659,7 @@ function T(s){ return (I18N_WORDS[CURRENT_LANG] && I18N_WORDS[CURRENT_LANG][s]) 
 
 function setLang(lang){
   if(!['zh','en','ru'].includes(lang)) return;
+  CURRENT_LANG = lang;   // 供 T() 翻译动态渲染的按钮词（停用/启用/删除等）
   var packs = lang === 'zh' ? null : I18N[lang];
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
   try{ localStorage.setItem('cs_lang', lang); }catch(e){}
@@ -1669,6 +1672,11 @@ function setLang(lang){
       el.innerHTML = el.getAttribute('data-i18n-orig');
       el.removeAttribute('data-i18n-orig');
     });
+    // placeholder 同样还原成中文原文（否则残留英文/俄文）
+    document.querySelectorAll('[data-i18n-ph]').forEach(function(el){
+      el.setAttribute('placeholder', el.getAttribute('data-i18n-ph') || '');
+      el.removeAttribute('data-i18n-ph');
+    });
     // 动态生成的内容重载一次，恢复中文文案
     if(typeof loadAll === 'function' && document.getElementById('app').style.display === 'block') loadAll();
     return;
@@ -1676,19 +1684,16 @@ function setLang(lang){
   packs.forEach(function(item){
     var sel = item[0], html = item[1];
     document.querySelectorAll(sel).forEach(function(el){
-      if(!el.hasAttribute('data-i18n-orig')) el.setAttribute('data-i18n-orig', el.innerHTML);
-      el.innerHTML = html;
+      // input/textarea 的文案在 placeholder 属性上，不能改 innerHTML
+      var isField = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';
+      if(isField){
+        if(!el.hasAttribute('data-i18n-ph')) el.setAttribute('data-i18n-ph', el.getAttribute('placeholder') || '');
+        el.setAttribute('placeholder', html);
+      }else{
+        if(!el.hasAttribute('data-i18n-orig')) el.setAttribute('data-i18n-orig', el.innerHTML);
+        el.innerHTML = html;
+      }
     });
-  });
-  // placeholder 单独处理，避免覆盖输入值
-  var ph = lang === 'en'
-    ? {'loginUser':'Account','loginPass':'Password','kbQ':'e.g. How do you ship?'}
-    : {'loginUser':'Аккаунт','loginPass':'Пароль','kbQ':'Например: как вы отправляете?'};
-  Object.keys(ph).forEach(function(id){
-    var el = document.getElementById(id);
-    if(!el) return;
-    if(!el.hasAttribute('data-i18n-ph')) el.setAttribute('data-i18n-ph', el.getAttribute('placeholder') || '');
-    el.setAttribute('placeholder', ph[id]);
   });
   if(typeof loadAll === 'function' && document.getElementById('app').style.display === 'block') loadAll();
 }
