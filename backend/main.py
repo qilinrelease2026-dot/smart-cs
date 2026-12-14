@@ -1142,6 +1142,40 @@ def widget_chat(request: Request, body: WidgetChatIn, db: Session = Depends(get_
             "reason": reason}
 
 
+# ---------------- 平台适配器 webhook ----------------
+
+
+@app.post("/api/adapter/ozon/webhook/{tenant_key}")
+async def ozon_webhook(tenant_key: str, request: Request, db: Session = Depends(get_db)):
+    """Ozon 卖家聊天消息回调。
+
+    tenant_key 是租户随机 widget_key，不可猜；生产必须配置 OZON_WEBHOOK_SECRET
+    开启 HMAC 验签。未拿到卖家官方授权前，本接口只能跑沙箱/联调，不能真发消息。
+    """
+    tenant = db.query(Tenant).filter(Tenant.widget_key == tenant_key).first()
+    if not tenant:
+        raise HTTPException(404, "租户不存在")
+
+    from adapters.ozon import OzonAdapter
+
+    raw = await request.body()
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(400, "非法 JSON")
+
+    adapter = OzonAdapter(db, tenant, {
+        "client_id": os.getenv("OZON_CLIENT_ID", ""),
+        "api_key": os.getenv("OZON_API_KEY", ""),
+        "webhook_secret": os.getenv("OZON_WEBHOOK_SECRET", ""),
+    })
+    headers = {k.lower(): v for k, v in request.headers.items()}
+    result = adapter.handle(payload, headers=headers, body=raw)
+    if not result.get("ok"):
+        raise HTTPException(403, str(result.get("error", "处理失败")))
+    return result
+
+
 # ---------------- 静态资源 ----------------
 
 

@@ -183,6 +183,10 @@
 
   .toast{position:fixed;bottom:24px;right:24px;background:var(--ok);color:#fff;padding:12px 20px;border-radius:10px;font-weight:600;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;z-index:99}
   .toast.show{opacity:1;transform:translateY(0)}
+  /* 三语切换 */
+  .lang-switch{display:flex;gap:3px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px;flex-shrink:0}
+  .lang-switch button{border:none;background:transparent;color:var(--muted);padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;line-height:1.4}
+  .lang-switch button.active{background:var(--accent);color:#fff}
   /* 手机端：窄侧栏 + 单列内容 + 触控友好，不改变功能入口 */
   @media(max-width:820px){
     .topbar{height:54px;padding:0 12px;gap:8px}.topbar .shop-name{display:none}
@@ -225,6 +229,11 @@
   <div class="topbar">
     <div class="brand">智能客服</div>
     <div class="spacer"></div>
+    <div class="lang-switch" aria-label="Language">
+      <button type="button" data-lang="zh" class="active" onclick="setLang('zh')">中</button>
+      <button type="button" data-lang="en" onclick="setLang('en')">EN</button>
+      <button type="button" data-lang="ru" onclick="setLang('ru')">RU</button>
+    </div>
     <div class="shop-name" id="shopName"></div>
     <button class="btn ghost sm" onclick="logout()">退出</button>
   </div>
@@ -344,7 +353,7 @@
             <li>用<b>手机相机</b>扫这个码 → 手机浏览器打开后台 → 浏览器菜单里选「添加到主屏幕」。</li>
             <li>以后在手机上点图标就能进，跟 App 一样。账号密码和电脑端相同。</li>
           </ol>
-          <p>⚠️ 电脑关机、或者手机换了网络（比如用 4G），就打不开了。想在外面随时用，需要把系统部署到服务器上——不会弄就发邮件问我。</p>
+          <p>⚠️ 上面这套只在同一个 WiFi 下有效。手机换流量、电脑关机就打不开。想在外面随时用，有两条路：<b>① 免费</b>——运行安装包里的「一键配置远程访问.bat」装 Tailscale，手机也装、登同一账号，电脑开着就能异地连；<b>② 彻底</b>——按《云服务器部署指南》把系统放服务器上，电脑可以关机。不会弄发邮件问我。</p>
         </div>
 
         <div class="guide-sec">
@@ -1289,10 +1298,409 @@ if(TOKEN){
   }).catch(()=>logout());
 }
 
-// 手机端「添加到主屏幕」后走离线外壳；/api/* 不缓存，保证数据实时
-if('serviceWorker' in navigator && location.protocol==='http:'){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+/* ---------------- 三语切换（zh / en / ru）----------------
+   只替换静态可见文本，不碰任何业务逻辑与接口。
+   中文原文会在首次切换前自动缓存，切回中文可无损还原。
+*/
+var I18N = {
+  en: [
+    ['#login .login-card h1','Smart CS · Merchant Console'],
+    ['#login .login-card p','Multi-platform · Feed knowledge, get answers · Human fallback'],
+    ['#login .field:has(#loginUser) label','Account'],
+    ['#login .field:has(#loginPass) label','Password'],
+    ['#login button.btn','Log in'],
+    ['.topbar .brand','Smart CS'],
+    ['.topbar button.btn','Log out'],
+    ['.nav-item[data-page="overview"]','📊 Overview'],
+    ['.nav-item[data-page="guide"]','📖 User Guide'],
+    ['.nav-item[data-page="insights"]','📈 Analytics'],
+    ['.nav-item[data-page="knowledge"]','📚 Knowledge Base'],
+    ['.nav-item[data-page="orders"]','📦 Orders'],
+    ['.nav-item[data-page="install"]','🔌 Website Widget'],
+    ['.nav-item[data-page="seats"]','👥 Agents'],
+    ['.nav-item[data-page="conversations"]','💬 Conversations'],
+    ['#navPlatform','🏢 Platform Admin'],
+    ['.support-card b','Need help?'],
+    ['.support-card > div:not(.tip)','Support / Custom development'],
+    ['.support-card .tip','Questions, new shops or plan changes — just email us. Usually replied the same day.'],
+    ['#page-overview h2','Overview'],
+    ['#overviewSub','Your smart support at a glance'],
+    ['.welcome h3','👋 Three steps to go live'],
+    ['.welcome > p','No tech skills needed. Finish these three steps and your AI agent starts answering.'],
+    ['.steps > .step:nth-child(1) b','1. Feed knowledge'],
+    ['.steps > .step:nth-child(1) span','Add the questions buyers ask most and the answers. The more complete, the more like a trained staff member.'],
+    ['.steps > .step:nth-child(1) button','Add knowledge →'],
+    ['.steps > .step:nth-child(2) b','2. Paste the code'],
+    ['.steps > .step:nth-child(2) span','Copy one snippet from Website Setup, paste it into your site, then test. If you can chat, it works.'],
+    ['.steps > .step:nth-child(2) button','Get the code →'],
+    ['.steps > .step:nth-child(3) b','3. Check results'],
+    ['.steps > .step:nth-child(3) span','See answers in Conversations. Unanswered questions land in Knowledge Gaps — just fill them in.'],
+    ['.steps > .step:nth-child(3) button','View chats →'],
+    ['#sKb + .lbl','Knowledge entries'],
+    ['#sConv + .lbl','Total chats'],
+    ['#sToday + .lbl','Chats today'],
+    ['#sMsg + .lbl','Total messages'],
+    ['#planPanel > div > span.hint','Agents / auto-replies / chats are counted per month.'],
+    ['#page-overview > .panel:nth-of-type(4) h3','Website widget'],
+    ['#page-overview > .panel:nth-of-type(4) .hint','Upload a logo, pick color and position, then generate the snippet. It only replies when a visitor writes first.'],
+    ['#page-overview > .panel:nth-of-type(4) button','Open setup wizard →'],
+    ['#page-overview > .panel:nth-of-type(5) h3','Compliance'],
+    ['#page-overview > .panel:nth-of-type(5) .hint','1) Replies only to visitors who write first, never mass-messaging. 2) Per-visitor rate limits. 3) Handoff to a human on request or repeated misses. 4) Official platform APIs only.'],
+    ['#page-guide h2','How to use'],
+    ['#page-guide .subtitle','New here? Start with this 5-minute walkthrough.'],
+    ['#page-guide .guide-sec:nth-of-type(2) h3','1. What does it do'],
+    ['#page-guide .guide-sec:nth-of-type(2) p','When a customer asks something, the AI answers from the knowledge you fed in — and hands over to a human when it cannot. It can also check real orders, report shipping, and change an address after identity verification.'],
+    ['#page-guide .guide-sec:nth-of-type(3) h3','2. Three steps to start (important)'],
+    ['#page-guide .guide-sec:nth-of-type(3) ol li:nth-child(1)','<b>Add knowledge</b> → Knowledge → Add entry. Enter the top 10 questions customers ask and their answers.'],
+    ['#page-guide .guide-sec:nth-of-type(3) ol li:nth-child(2)','<b>Get the code</b> → Website Setup → copy the snippet → paste before <code>&lt;/body&gt;</code> on your site.'],
+    ['#page-guide .guide-sec:nth-of-type(3) ol li:nth-child(3)','<b>Test it</b> → open the chat widget and ask one question you just added. Correct answer means you are live.'],
+    ['#page-guide .guide-sec:nth-of-type(4) h3','3. Daily use'],
+    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(1)','<b>Read chats</b>: Conversations shows full dialogue between every customer and the AI.'],
+    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(2)','<b>Fill gaps</b>: Knowledge Gaps lists questions the AI missed. One click adds them.'],
+    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(3)','<b>Recognize returning buyers</b>: pass order number and phone to the widget (example on setup page). Ask about shipping, get real tracking; ask to change address, identity check then update.'],
+    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(4)','<b>Measure</b>: Analytics shows resolved chats and qualified leads.'],
+    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(5)','<b>Human handoff</b>: complaints, handoff requests or repeated misses switch to a human; the AI stops replying.'],
+    ['#page-guide .guide-sec:nth-of-type(5) h3','4. Use on mobile (no app needed)'],
+    ['#page-guide .guide-sec:nth-of-type(5) ol li:nth-child(1)','Phone and computer on the <b>same WiFi</b>.'],
+    ['#page-guide .guide-sec:nth-of-type(5) ol li:nth-child(2)','Open <code id="mobileUrl">http://localhost:8765/mobile</code> on the <b>computer</b>; you will see a QR code.'],
+    ['#page-guide .guide-sec:nth-of-type(5) ol li:nth-child(3)','Scan it with your <b>phone camera</b>, then choose Add to Home Screen in the browser menu.'],
+    ['#page-guide .guide-sec:nth-of-type(5) ol li:nth-child(4)','Tap the icon from then on, just like an app. Same username and password.'],
+    ['#page-guide .guide-sec:nth-of-type(5) > p','⚠️ It stops working when the computer is off or the phone switches to 4G. To use it anywhere, deploy to a public server — email us if you need help.'],
+    ['#page-guide .guide-sec:nth-of-type(6) h3','5. FAQ'],
+    ['#page-guide .guide-sec:nth-of-type(6) ul li:nth-child(1)','<b>Wrong answer?</b> Fix that Q&A in Knowledge Base; it takes effect immediately.'],
+    ['#page-guide .guide-sec:nth-of-type(6) ul li:nth-child(2)','<b>Price question?</b> If no explicit price exists in the knowledge base, the AI will not guess — it hands over. This is intentional.'],
+    ['#page-guide .guide-sec:nth-of-type(6) ul li:nth-child(3)','<b>How many agents / replies?</b> Check the plan usage bars at the top of Overview.'],
+    ['#page-guide .guide-sec:nth-of-type(6) ul li:nth-child(4)','<b>Marketplaces?</b> Via each platform official open API with seller authorization. Email us to connect.'],
+    ['#page-guide .guide-sec:nth-of-type(7) h3','Still stuck?'],
+    ['#page-guide .guide-sec:nth-of-type(7) p','Email <a href="mailto:majiaao@kylinmake.cn" style="color:var(--accent);font-weight:600">majiaao@kylinmake.cn</a> with your shop name and the issue. Custom features, private deployment and platform authorization also go there.'],
+    ['#page-insights h2','Analytics · Attribution'],
+    ['#page-insights .subtitle','See how much work the AI did and how many leads it brought. Based on real chats.'],
+    ['#iTotal + .lbl','Total chats'],
+    ['#iResolved + .lbl','AI resolved'],
+    ['#iRate + .lbl','Resolution rate'],
+    ['#iIntent + .lbl','Qualified leads'],
+    ['#page-insights > .panel:nth-of-type(3) h3','Resolved vs. handed over'],
+    ['#page-insights > .panel:nth-of-type(3) .hint:last-child','<span style="color:var(--ok)">■</span> AI resolved　<span style="color:#ffb44d">■</span> Handed over'],
+    ['#page-insights .install-layout > .panel:nth-child(1) h3','Top 10 questions'],
+    ['#page-insights .install-layout > .panel:nth-child(1) .hint','See what buyers care about most and fill the gaps.'],
+    ['#page-insights .install-layout > .panel:nth-child(2) h3','Last 14 days'],
+    ['#page-insights .install-layout > .panel:nth-child(2) .hint','Grouped by the date of each chat first message.'],
+    ['#page-insights > .panel:nth-of-type(5) h3','Visitor countries'],
+    ['#page-insights > .panel:nth-of-type(5) .hint','From visitor IP on the widget; unknown shown as Unknown. Queried once and cached.'],
+    ['#page-install h2','Website widget setup'],
+    ['#page-install .subtitle','Configure on the left, preview live on the right, then paste one line into your site.'],
+    ['#page-install .install-layout > .panel h3','① Branding'],
+    ['.field:has(#logoFile) > label','Agent logo (PNG/JPG/WEBP/GIF, ≤512KB, square recommended)'],
+    ['button[onclick="clearLogo()"]','Remove logo'],
+    ['.field:has(#cfgAgentName) > label','Agent name'],
+    ['#cfgAgentName','e.g. Support'],
+    ['.field:has(#cfgAgentTitle) > label','Subtitle / online status'],
+    ['#cfgAgentTitle','e.g. Usually replies in minutes'],
+    ['.field:has(#cfgColor) > label','Theme color'],
+    ['.field:has(#segPos) > label','Widget position'],
+    ['.seg-btn[data-pos="right"]','Bottom right'],
+    ['.seg-btn[data-pos="left"]','Bottom left'],
+    ['.field:has(#cfgAiLabel) > label','AI identity label'],
+    ['.field:has(#cfgAiLabel) .hint:first-child','Show AI Assistant in the greeting'],
+    ['.field:has(#cfgAiLabel) .hint:last-child','On by default for AI-content labeling compliance. Turning it off is your own responsibility.'],
+    ['button[onclick="saveBrand()"]','Save appearance'],
+    ['#page-install .preview-col > .panel:nth-child(1) h3','② Live preview'],
+    ['.pi input','Type your question…'],
+    ['#pSend','Send'],
+    ['#page-install .preview-col > .panel:nth-child(1) .hint','Static preview only. After saving and pasting the code, the widget becomes fully interactive.'],
+    ['#page-install .preview-col > .panel:nth-child(2) h3','③ Go live'],
+    ['#page-install .preview-col > .panel:nth-child(2) .hint','Paste the line below before the closing <code>&lt;/body&gt;</code> tag. Any site builder that allows custom HTML/JS works.'],
+    ['button[onclick="copyInstall()"]','Copy code'],
+    ['button[onclick="testWidget()"]','Preview in new tab'],
+    ['#page-orders h2','Orders'],
+    ['#page-orders .subtitle','Feed in orders so the agent can answer Where is my order — something generic AI support cannot do.'],
+    ['button[onclick="openOrderModal()"]','+ Add order'],
+    ['button[onclick="openOrderImport()"]','Bulk import'],
+    ['#page-knowledge h2','Knowledge Base'],
+    ['#page-knowledge .subtitle','What you feed in is what the agent answers from. Accurate input, stable answers.'],
+    ['button[onclick="openModal()"]','+ Add entry'],
+    ['button[onclick="openModal(\'import\')"]','Import · paste/file'],
+    ['button[onclick="runKbHealth()"]','🩺 Health check'],
+    ['#page-knowledge .panel:nth-of-type(2) h3','🎯 Knowledge gaps · questions the agent missed'],
+    ['#page-knowledge .panel:nth-of-type(2) .hint','Real buyer questions the agent could not answer. Click Add to knowledge base so it answers next time.'],
+    ['#page-conversations h2','Conversations'],
+    ['#page-conversations .subtitle','Every visitor chat and reply, searchable and takeover-ready.'],
+    ['button[onclick="sendAgentReply()"]','Send reply'],
+    ['#page-settings h2','Shop Settings'],
+    ['#page-settings .subtitle','Tune scripts and fallback; changes apply instantly.'],
+    ['.field:has(#setName) > label','Shop name (shown to visitors)'],
+    ['.field:has(#setGreeting) > label','Greeting'],
+    ['.field:has(#setFallback) > label','Fallback (miss or handoff)'],
+    ['.field:has(#setThreshold) > label','Misses before auto handoff'],
+    ['.field:has(#setRate) > label','Max messages per visitor per minute'],
+    ['button[onclick="saveSettings()"]','Save settings'],
+    ['#page-seats h2','Agent Accounts'],
+    ['#seatsSub','Each agent signs in separately and shares this shop knowledge and chats.'],
+    ['button[onclick="openSeatModal()"]','+ Add agent'],
+    ['#page-platform h2','Platform Admin'],
+    ['#page-platform .subtitle','Create shops, set plans, disable or enable. Platform admins only.'],
+    ['#page-platform .panel:nth-of-type(1) h3','Plans'],
+    ['button[onclick="openTenantModal()"]','+ New shop'],
+    ['#page-platform .panel:nth-of-type(2) h3','All shops'],
+    ['#kbQ','e.g. How do you ship?'],
+    ['#kbA','e.g. Shipped within 48 hours after payment…'],
+    ['#kbC','e.g. Shipping'],
+    ['button[onclick="saveKb()"]','Save entry'],
+    ['button[onclick="doImport()"]','Import'],
+    ['#seatUser','e.g. jane'],
+    ['#seatPass','At least 6 characters'],
+    ['button[onclick="saveSeat()"]','Create agent'],
+    ['#newShopName','e.g. Jane Store'],
+    ['.field:has(#newShopSlug) > label','Shop slug (letters/numbers, unique)'],
+    ['#newShopSlug','e.g. jane-store'],
+    ['.field:has(#newShopPlan) > label','Plan'],
+    ['.field:has(#newShopUser) > label','Admin account'],
+    ['.field:has(#newShopPass) > label','Admin password'],
+    ['button[onclick="saveTenant()"]','Create shop'],
+    ['.field:has(#ordNo) > label','Order number *'],
+    ['#ordNo','e.g. SO20261213001'],
+    ['#ordRef','e.g. phone or member ID'],
+    ['#ordName','e.g. Ms. Wang'],
+    ['#ordItems','e.g. Release agent 5L x 2'],
+    ['#ordStatus','e.g. shipped / pending / delivered'],
+    ['#ordAmount','e.g. 286.00'],
+    ['#ordLogistics','e.g. Courier name'],
+    ['#ordTracking','e.g. YT8765432109'],
+    ['#ordPlaced','e.g. 2026-12-13 10:24'],
+    ['#ordAddress','e.g. Full street address'],
+    ['#ordNote','e.g. Customer asked for express'],
+    ['button[onclick="saveOrder()"]','Save order'],
+    ['button[onclick="doOrderImport()"]','Import orders'],
+    ['.modal button[onclick="closeModal()"]','Close'],
+    ['.modal button[onclick^="closeModal2("]','Close']
+  ],
+  ru: [
+    ['#login .login-card h1','Умный CS · Панель продавца'],
+    ['#login .login-card p','Мультиплатформа · Загрузите базу — получите ответы · Перевод оператору'],
+    ['#login .field:has(#loginUser) label','Аккаунт'],
+    ['#login .field:has(#loginPass) label','Пароль'],
+    ['#login button.btn','Войти'],
+    ['.topbar .brand','Умный CS'],
+    ['.topbar button.btn','Выйти'],
+    ['.nav-item[data-page="overview"]','📊 Обзор'],
+    ['.nav-item[data-page="guide"]','📖 Инструкция'],
+    ['.nav-item[data-page="insights"]','📈 Аналитика'],
+    ['.nav-item[data-page="knowledge"]','📚 База знаний'],
+    ['.nav-item[data-page="orders"]','📦 Заказы'],
+    ['.nav-item[data-page="install"]','🔌 Виджет для сайта'],
+    ['.nav-item[data-page="seats"]','👥 Операторы'],
+    ['.nav-item[data-page="conversations"]','💬 Диалоги'],
+    ['#navPlatform','🏢 Управление платформой'],
+    ['.support-card b','Нужна помощь?'],
+    ['.support-card > div:not(.tip)','Поддержка / разработка на заказ'],
+    ['.support-card .tip','Вопросы, новые магазины или смена тарифа — напишите нам. Обычно отвечаем в тот же день.'],
+    ['#page-overview h2','Обзор'],
+    ['#overviewSub','Ваш умный помощник в кратком виде'],
+    ['.welcome h3','👋 Три шага до запуска'],
+    ['.welcome > p','Технические знания не нужны. Выполните три шага — и ИИ начнёт отвечать.'],
+    ['.steps > .step:nth-child(1) b','1. Загрузите знания'],
+    ['.steps > .step:nth-child(1) span','Добавьте часто задаваемые вопросы и ответы. Чем полнее база, тем естественнее ответы.'],
+    ['.steps > .step:nth-child(1) button','Добавить знания →'],
+    ['.steps > .step:nth-child(2) b','2. Вставьте код'],
+    ['.steps > .step:nth-child(2) span','Скопируйте код в «Виджет для сайта», вставьте на сайт и проверьте. Если чат работает — готово.'],
+    ['.steps > .step:nth-child(2) button','Получить код →'],
+    ['.steps > .step:nth-child(3) b','3. Проверьте результат'],
+    ['.steps > .step:nth-child(3) span','Смотрите диалоги в «Диалогах». Вопросы без ответа попадают в «Пробелы знаний» — просто заполните их.'],
+    ['.steps > .step:nth-child(3) button','Открыть диалоги →'],
+    ['#sKb + .lbl','Записей в базе'],
+    ['#sConv + .lbl','Всего диалогов'],
+    ['#sToday + .lbl','Диалогов сегодня'],
+    ['#sMsg + .lbl','Всего сообщений'],
+    ['#planPanel > div > span.hint','Операторы / автоответы / диалоги считаются за месяц.'],
+    ['#page-overview > .panel:nth-of-type(4) h3','Виджет для сайта'],
+    ['#page-overview > .panel:nth-of-type(4) .hint','Загрузите логотип, выберите цвет и положение, затем получите код. Помощник отвечает только на сообщения посетителей.'],
+    ['#page-overview > .panel:nth-of-type(4) button','Открыть настройку →'],
+    ['#page-overview > .panel:nth-of-type(5) h3','Соответствие правилам'],
+    ['#page-overview > .panel:nth-of-type(5) .hint','1) Ответы только на обращения посетителей, без рассылок. 2) Ограничение частоты. 3) Перевод оператору по запросу или после неудач. 4) Только официальные API платформ.'],
+    ['#page-guide h2','Как пользоваться'],
+    ['#page-guide .subtitle','Впервые здесь? Начните с этого обзора на 5 минут.'],
+    ['#page-guide .guide-sec:nth-of-type(2) h3','1. Что он делает'],
+    ['#page-guide .guide-sec:nth-of-type(2) p','Когда покупатель задаёт вопрос, ИИ отвечает из загруженной вами базы, а если не знает — передаёт оператору. Он также проверяет реальные заказы, сообщает статус доставки и меняет адрес после подтверждения личности.'],
+    ['#page-guide .guide-sec:nth-of-type(3) h3','2. Три шага для старта (важно)'],
+    ['#page-guide .guide-sec:nth-of-type(3) ol li:nth-child(1)','<b>Добавьте знания</b> → «База знаний» → «Добавить». Внесите 10 популярных вопросов и ответов.'],
+    ['#page-guide .guide-sec:nth-of-type(3) ol li:nth-child(2)','<b>Возьмите код</b> → «Виджет для сайта» → скопируйте и вставьте перед <code>&lt;/body&gt;</code>.'],
+    ['#page-guide .guide-sec:nth-of-type(3) ol li:nth-child(3)','<b>Проверьте</b> → откройте чат и задайте добавленный вопрос. Правильный ответ — значит всё работает.'],
+    ['#page-guide .guide-sec:nth-of-type(4) h3','3. Повседневная работа'],
+    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(1)','<b>Читайте диалоги</b>: в разделе «Диалоги» виден весь разговор покупателя с ИИ.'],
+    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(2)','<b>Заполняйте пробелы</b>: «Пробелы знаний» показывают вопросы, на которые ИИ не ответил.'],
+    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(3)','<b>Узнавайте постоянных клиентов</b>: передайте номер заказа и телефон виджету (пример на странице настройки). ИИ сообщит реальный статус доставки и сможет изменить адрес после проверки.'],
+    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(4)','<b>Оценивайте эффект</b>: в «Аналитике» видно решённые диалоги и потенциальные сделки.'],
+    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(5)','<b>Перевод оператору</b>: жалобы, запрос человека или повторные неудачи — ИИ умолкает.'],
+    ['#page-guide .guide-sec:nth-of-type(5) h3','4. Использование на телефоне (без приложения)'],
+    ['#page-guide .guide-sec:nth-of-type(5) ol li:nth-child(1)','Телефон и компьютер в <b>одной WiFi-сети</b>.'],
+    ['#page-guide .guide-sec:nth-of-type(5) ol li:nth-child(2)','Откройте на <b>компьютере</b> <code id="mobileUrl">http://localhost:8765/mobile</code> — появится QR-код.'],
+    ['#page-guide .guide-sec:nth-of-type(5) ol li:nth-child(3)','Сканируйте <b>камерой телефона</b>, затем в меню браузера выберите «Добавить на главный экран».'],
+    ['#page-guide .guide-sec:nth-of-type(5) ol li:nth-child(4)','Дальше открывайте по иконке — как приложение. Логин и пароль те же.'],
+    ['#page-guide .guide-sec:nth-of-type(5) > p','⚠️ Если компьютер выключен или телефон перешёл на 4G — доступ пропадёт. Для работы в любом месте разверните систему на публичном сервере — напишите нам.'],
+    ['#page-guide .guide-sec:nth-of-type(6) h3','5. Частые вопросы'],
+    ['#page-guide .guide-sec:nth-of-type(6) ul li:nth-child(1)','<b>Неверный ответ?</b> Исправьте пару вопрос-ответ в базе знаний — изменится сразу.'],
+    ['#page-guide .guide-sec:nth-of-type(6) ul li:nth-child(2)','<b>Вопрос о цене?</b> Если цены нет в базе, ИИ не выдумывает, а передаёт оператору. Это намеренно.'],
+    ['#page-guide .guide-sec:nth-of-type(6) ul li:nth-child(3)','<b>Сколько операторов / ответов?</b> Смотрите полки лимитов вверху «Обзора».'],
+    ['#page-guide .guide-sec:nth-of-type(6) ul li:nth-child(4)','<b>Маркетплейсы?</b> Через официальные API площадок с авторизацией продавца. Напишите нам для подключения.'],
+    ['#page-guide .guide-sec:nth-of-type(7) h3','Остались вопросы?'],
+    ['#page-guide .guide-sec:nth-of-type(7) p','Напишите на <a href="mailto:majiaao@kylinmake.cn" style="color:var(--accent);font-weight:600">majiaao@kylinmake.cn</a>, указав магазин и проблему. Кастомизация, приватное размещение и авторизация площадок — туда же.'],
+    ['#page-insights h2','Аналитика · Атрибуция'],
+    ['#page-insights .subtitle','Сколько работы выполнил ИИ и сколько лидов принёс. Данные реальных обращений.'],
+    ['#iTotal + .lbl','Всего диалогов'],
+    ['#iResolved + .lbl','Решено ИИ'],
+    ['#iRate + .lbl','Процент решения'],
+    ['#iIntent + .lbl','Целевые обращения'],
+    ['#page-insights > .panel:nth-of-type(3) h3','Решено vs. передано'],
+    ['#page-insights > .panel:nth-of-type(3) .hint:last-child','<span style="color:var(--ok)">■</span> Решено ИИ　<span style="color:#ffb44d">■</span> Передано оператору'],
+    ['#page-insights .install-layout > .panel:nth-child(1) h3','Топ-10 вопросов'],
+    ['#page-insights .install-layout > .panel:nth-child(1) .hint','Что больше всего волнует покупателей — и где пополнить базу.'],
+    ['#page-insights .install-layout > .panel:nth-child(2) h3','Последние 14 дней'],
+    ['#page-insights .install-layout > .panel:nth-child(2) .hint','Группировка по дате первого сообщения в диалоге.'],
+    ['#page-insights > .panel:nth-of-type(5) h3','Страны посетителей'],
+    ['#page-insights > .panel:nth-of-type(5) .hint','По IP виджета; если не определено — «Неизвестно». Запрос один раз с кэшированием.'],
+    ['#page-install h2','Настройка виджета для сайта'],
+    ['#page-install .subtitle','Слева настройки, справа предпросмотр. Затем вставьте одну строку на сайт.'],
+    ['#page-install .install-layout > .panel h3','① Внешний вид'],
+    ['.field:has(#logoFile) > label','Логотип помощника (PNG/JPG/WEBP/GIF, до 512 КБ, квадрат)'],
+    ['button[onclick="clearLogo()"]','Удалить логотип'],
+    ['.field:has(#cfgAgentName) > label','Имя помощника'],
+    ['#cfgAgentName','Например: Поддержка'],
+    ['.field:has(#cfgAgentTitle) > label','Подзаголовок / статус'],
+    ['#cfgAgentTitle','Например: Отвечаем за пару минут'],
+    ['.field:has(#cfgColor) > label','Цвет темы'],
+    ['.field:has(#segPos) > label','Положение виджета'],
+    ['.seg-btn[data-pos="right"]','Справа внизу'],
+    ['.seg-btn[data-pos="left"]','Слева внизу'],
+    ['.field:has(#cfgAiLabel) > label','Метка ИИ'],
+    ['.field:has(#cfgAiLabel) .hint:first-child','Показывать «ИИ-помощник» в приветствии'],
+    ['.field:has(#cfgAiLabel) .hint:last-child','Включено по умолчанию для маркировки ИИ-контента. Отключая, вы берёте ответственность на себя.'],
+    ['button[onclick="saveBrand()"]','Сохранить внешний вид'],
+    ['#page-install .preview-col > .panel:nth-child(1) h3','② Предпросмотр'],
+    ['.pi input','Напишите ваш вопрос…'],
+    ['#pSend','Отправить'],
+    ['#page-install .preview-col > .panel:nth-child(1) .hint','Это статичный пример. После сохранения и вставки кода виджет станет рабочим.'],
+    ['#page-install .preview-col > .panel:nth-child(2) h3','③ Запуск'],
+    ['#page-install .preview-col > .panel:nth-child(2) .hint','Вставьте строку ниже перед закрывающим тегом <code>&lt;/body&gt;</code>. Подойдёт любой конструктор с пользовательским HTML/JS.'],
+    ['button[onclick="copyInstall()"]','Копировать код'],
+    ['button[onclick="testWidget()"]','Открыть в новой вкладке'],
+    ['#page-orders h2','Заказы'],
+    ['#page-orders .subtitle','Загрузите заказы — помощник ответит «где мой заказ». Обычный ИИ-чат так не умеет.'],
+    ['button[onclick="openOrderModal()"]','+ Добавить заказ'],
+    ['button[onclick="openOrderImport()"]','Импорт списка'],
+    ['#page-knowledge h2','База знаний'],
+    ['#page-knowledge .subtitle','Чем точнее база, тем стабильнее ответы помощника.'],
+    ['button[onclick="openModal()"]','+ Добавить запись'],
+    ['button[onclick="openModal(\'import\')"]','Импорт · вставка/файл'],
+    ['button[onclick="runKbHealth()"]','🩺 Проверка базы'],
+    ['#page-knowledge .panel:nth-of-type(2) h3','🎯 Пробелы знаний · вопросы без ответа'],
+    ['#page-knowledge .panel:nth-of-type(2) .hint','Реальные вопросы покупателей, на которые помощник не ответил. Нажмите «В базу знаний» — и в следующий раз ответ будет.'],
+    ['#page-conversations h2','Диалоги'],
+    ['#page-conversations .subtitle','Все обращения и ответы — под рукой, с возможностью перехвата.'],
+    ['button[onclick="sendAgentReply()"]','Отправить ответ'],
+    ['#page-settings h2','Настройки магазина'],
+    ['#page-settings .subtitle','Скорректируйте сценарии и ответы — изменения применяются сразу.'],
+    ['.field:has(#setName) > label','Название магазина (видят посетители)'],
+    ['.field:has(#setGreeting) > label','Приветствие'],
+    ['.field:has(#setFallback) > label','Резервный ответ (неудача / передача)'],
+    ['.field:has(#setThreshold) > label','Неудач перед передачей оператору'],
+    ['.field:has(#setRate) > label','Макс. сообщений от посетителя в минуту'],
+    ['button[onclick="saveSettings()"]','Сохранить настройки'],
+    ['#page-seats h2','Операторы'],
+    ['#seatsSub','Каждый оператор входит отдельно и использует общую базу знаний и диалоги.'],
+    ['button[onclick="openSeatModal()"]','+ Добавить оператора'],
+    ['#page-platform h2','Управление платформой'],
+    ['#page-platform .subtitle','Создавать магазины, задавать тарифы, включать и выключать. Только для администратора платформы.'],
+    ['#page-platform .panel:nth-of-type(1) h3','Тарифы'],
+    ['button[onclick="openTenantModal()"]','+ Новый магазин'],
+    ['#page-platform .panel:nth-of-type(2) h3','Все магазины'],
+    ['#kbQ','Например: как вы отправляете?'],
+    ['#kbA','Например: отправляем в течение 48 часов после оплаты…'],
+    ['#kbC','Например: Доставка'],
+    ['button[onclick="saveKb()"]','Сохранить запись'],
+    ['button[onclick="doImport()"]','Импорт'],
+    ['#seatUser','Например: ivan'],
+    ['#seatPass','Не менее 6 символов'],
+    ['button[onclick="saveSeat()"]','Создать оператора'],
+    ['#newShopName','Например: Магазин Ивана'],
+    ['.field:has(#newShopSlug) > label','Идентификатор магазина (буквы/цифры, уникальный)'],
+    ['#newShopSlug','Например: ivan-store'],
+    ['.field:has(#newShopPlan) > label','Тариф'],
+    ['.field:has(#newShopUser) > label','Аккаунт администратора'],
+    ['.field:has(#newShopPass) > label','Пароль администратора'],
+    ['button[onclick="saveTenant()"]','Создать магазин'],
+    ['.field:has(#ordNo) > label','Номер заказа *'],
+    ['#ordNo','Например: SO20261213001'],
+    ['#ordRef','Например: телефон или ID клиента'],
+    ['#ordName','Например: Анна'],
+    ['#ordItems','Например: антипригар 5л × 2'],
+    ['#ordStatus','Например: отправлен / ожидает / получен'],
+    ['#ordAmount','Например: 286.00'],
+    ['#ordLogistics','Например: служба доставки'],
+    ['#ordTracking','Например: YT8765432109'],
+    ['#ordPlaced','Например: 2026-12-13 10:24'],
+    ['#ordAddress','Например: полный адрес доставки'],
+    ['#ordNote','Например: клиент просил срочно'],
+    ['button[onclick="saveOrder()"]','Сохранить заказ'],
+    ['button[onclick="doOrderImport()"]','Импорт заказов'],
+    ['.modal button[onclick="closeModal()"]','Закрыть'],
+    ['.modal button[onclick^="closeModal2("]','Закрыть']
+  ]
+};
+
+/* 动态渲染里少量高频词 */
+var I18N_WORDS = {
+  en: {'停用':'Disable','启用':'Enable','删除':'Delete','编辑':'Edit','关闭':'Close','店主':'Owner','补进知识库':'Add to knowledge','确认全部导入':'Confirm import all','导入':'Import'},
+  ru: {'停用':'Отключить','启用':'Включить','删除':'Удалить','编辑':'Изменить','关闭':'Закрыть','店主':'Владелец','补进知识库':'В базу знаний','确认全部导入':'Импортировать всё','导入':'Импорт'},
+  zh: {}
+};
+function T(s){ return (I18N_WORDS[CURRENT_LANG] && I18N_WORDS[CURRENT_LANG][s]) || s; }
+
+function setLang(lang){
+  if(!['zh','en','ru'].includes(lang)) return;
+  var packs = lang === 'zh' ? null : I18N[lang];
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+  try{ localStorage.setItem('cs_lang', lang); }catch(e){}
+  document.querySelectorAll('.lang-switch button').forEach(function(b){
+    b.classList.toggle('active', b.getAttribute('data-lang') === lang);
+  });
+  if(!packs){
+    // 切回中文：还原首次切换前缓存的原文
+    document.querySelectorAll('[data-i18n-orig]').forEach(function(el){
+      el.innerHTML = el.getAttribute('data-i18n-orig');
+      el.removeAttribute('data-i18n-orig');
+    });
+    // 动态生成的内容重载一次，恢复中文文案
+    if(typeof loadAll === 'function' && document.getElementById('app').style.display === 'block') loadAll();
+    return;
+  }
+  packs.forEach(function(item){
+    var sel = item[0], html = item[1];
+    document.querySelectorAll(sel).forEach(function(el){
+      if(!el.hasAttribute('data-i18n-orig')) el.setAttribute('data-i18n-orig', el.innerHTML);
+      el.innerHTML = html;
+    });
+  });
+  // placeholder 单独处理，避免覆盖输入值
+  var ph = lang === 'en'
+    ? {'loginUser':'Account','loginPass':'Password','kbQ':'e.g. How do you ship?'}
+    : {'loginUser':'Аккаунт','loginPass':'Пароль','kbQ':'Например: как вы отправляете?'};
+  Object.keys(ph).forEach(function(id){
+    var el = document.getElementById(id);
+    if(!el) return;
+    if(!el.hasAttribute('data-i18n-ph')) el.setAttribute('data-i18n-ph', el.getAttribute('placeholder') || '');
+    el.setAttribute('placeholder', ph[id]);
+  });
+  if(typeof loadAll === 'function' && document.getElementById('app').style.display === 'block') loadAll();
 }
+
+var CURRENT_LANG = 'zh';
+try{
+  var savedLang = localStorage.getItem('cs_lang');
+  if(savedLang && savedLang !== 'zh'){
+    // 登录页显示后才能安全替换
+    window.addEventListener('DOMContentLoaded', function(){ setLang(savedLang); });
+  }
+}catch(e){}
 </script>
 </body>
 </html>

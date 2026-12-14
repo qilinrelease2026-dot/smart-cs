@@ -1,4 +1,4 @@
-# 国内平台接入指南（官方通道版）
+# 平台接入指南（官方通道版 · 国内 + 海外）
 
 这套系统的卖点是「合规自动化」，不是「规避检测」。所以每个平台都只走官方开放平台提供的客服消息接口：拿卖家自己的授权、用平台发的消息回调、调平台给的回复接口。这样平台的风控看到的是一个正常的、经过授权的客服应用——不是异常登录，也不是外挂。
 
@@ -16,6 +16,43 @@
 | 快手小店 | 快手开放平台 | 客服消息接口 | 店铺授权，回调 + 官方 API |
 | 微信小店 / 视频号 | 微信开放平台 / 视频号小店 | 客服消息接口 | 授权 + 官方客服消息接口 |
 | 独立站 | 本系统自带挂件 | 无需平台授权 | 贴一段 JS 即可，已实现 |
+
+## 海外平台（重点：Ozon）
+
+> 先说实话：**当前只有一个适配器骨架，没有真机联调，不能对外宣称已接入 Ozon。**
+> 真正能用，必须拿到卖家自己的 Ozon 官方授权；没有授权就是无米之炊，跟系统写得再好无关。
+
+| 平台 | 官方通道 | 当前状态 | 需要什么才能真接 |
+|---|---|---|---|
+| Ozon | Ozon Seller API（卖家后台 API Key + Chat API） | 适配器骨架已写，未联调 | 卖家 Client-Id / Api-Key、订阅聊天 webhook、按当前官方文档核对字段 |
+| Wildberries | Wildberries Seller API / 聊天接口（以官方文档为准） | 未实现 | 卖家授权 token + 官方回调 |
+| Amazon | Selling Partner API（Messages API） | 未实现 | AWS 应用授权 + SP-API 角色 |
+| Shopify | Admin API / Customer Conversations | 未实现 | 店铺 access token + webhook |
+| TikTok Shop | TikTok Shop Open API（客服消息） | 未实现 | 店铺授权 + 官方消息回调 |
+| eBay / Etsy / AliExpress | 各自开放平台客服/消息接口 | 未实现 | 逐个申请官方权限 |
+
+**为什么不能一键全接：** 每个平台接口协议、签名算法、权限审核、回调格式都不同，且必须逐个用卖家账号授权。
+承诺"一键接通所有平台"的，要么是骗，要么在走灰色通道——后者会封号，也会让卖这套软件的人担责。
+
+### Ozon 接入步骤（拿到授权后照做）
+
+1. 卖家登录 Ozon Seller 后台 → 创建 API Key，记下 `client_id` 与 `api_key`。
+2. 在 `.env`（或服务器环境变量）配置：
+   ```bash
+   OZON_CLIENT_ID=卖家client_id
+   OZON_API_KEY=卖家api_key
+   OZON_WEBHOOK_SECRET=自定义随机串   # 用于 HMAC 验签，务必填
+   ```
+3. 在后台「店铺设置/概览」复制本租户的 widget_key，拼出 webhook 地址：
+   `https://你的域名/api/adapter/ozon/webhook/{widget_key}`
+4. 到 Ozon 卖家后台订阅聊天消息 webhook，指向上一步地址。
+5. **按 Ozon 当前官方文档**核对 `backend/adapters/ozon.py` 里的 `SEND_MESSAGE_PATH`、
+   请求字段名和签名头，改掉 TODO 占位；在沙箱跑通再切生产。
+6. 客户发消息 → Ozon 推 webhook → 系统验签 → 复用 Answer() → 官方 API 回写。
+   客户信息、限流、转人工与独立站完全同一套逻辑。
+
+> 安全：webhook 地址带随机 tenant_key（不可猜）；未配置 `OZON_WEBHOOK_SECRET`
+> 时验签默认拒绝，只有显式 `allow_unsigned_debug=True` 才放行本地调试请求。
 
 ## 为什么这样不会被平台判违规
 

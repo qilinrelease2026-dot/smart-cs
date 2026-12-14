@@ -42,10 +42,53 @@ def lan_urls(request: Request):
     return [f"http://{ip}:{port}" for ip in lan_ips()]
 
 
+def tailscale_ip():
+    """检测 Tailscale 虚拟网卡 IP（100.64.0.0/10）。没装返回空串。
+
+    Tailscale 让手机即便走 4G，也能通过加密隧道连回这台电脑，
+    前提是电脑保持开机。检测失败绝不影响主服务。
+    """
+    import ipaddress
+    import subprocess
+
+    candidates = []
+    # 优先问命令行，最快最准
+    for exe in ("tailscale",
+                r"C:\Program Files\Tailscale\tailscale.exe"):
+        try:
+            out = subprocess.run([exe, "ip", "-4"], capture_output=True,
+                                 text=True, timeout=2)
+            if out.returncode == 0 and out.stdout.strip():
+                candidates.append(out.stdout.strip().splitlines()[0].strip())
+                break
+        except Exception:
+            continue
+    # 兜底：扫本机网卡
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            candidates.append(info[4][0])
+    except Exception:
+        pass
+    for ip in candidates:
+        try:
+            if ipaddress.ip_address(ip) in ipaddress.ip_network("100.64.0.0/10"):
+                return ip
+        except Exception:
+            continue
+    return ""
+
+
 @router.get("/api/mobile/info")
 def mobile_info(request: Request):
-    """给启动脚本/扫码页用：列出手机在同 WiFi 下可访问的地址。"""
-    return {"urls": lan_urls(request), "local": f"http://localhost:{request.url.port or 8765}"}
+    """给启动脚本/扫码页用：同 WiFi 地址 + Tailscale 异地地址。"""
+    port = request.url.port or 8765
+    ts = tailscale_ip()
+    data = {
+        "urls": lan_urls(request),
+        "local": f"http://localhost:{port}",
+        "tailscale": f"http://{ts}:{port}" if ts else "",
+    }
+    return data
 
 
 @router.get("/api/mobile/qr.png")
@@ -58,10 +101,18 @@ def mobile_qr(url: str = ""):
         return Response(status_code=400)
     clean = url.split("?")[0].rstrip("/")
     host = clean[7:].split(":")[0].split("/")[0]
-    if host not in ("localhost", "127.0.0.1") and not (
-        host.startswith("192.168.") or host.startswith("10.")
-        or host.startswith("172.")
-    ):
+    # 放行本机、局域网、Tailscale(100.64.0.0/10) 与自定义公网域名。
+    # 二维码只是把字符串画成图片，不发起请求，无 SSRF 风险；
+    # 这里限制长度与协议，防止被用来生成诱导扫码的钓鱼长链接。
+    import ipaddress
+    allowed = host in ("localhost", "127.0.0.1") or host.endswith(".ts.net")
+    if not allowed:
+        try:
+            addr = ipaddress.ip_address(host)
+            allowed = addr.is_private or ipaddress.ip_address(host) in ipaddress.ip_network("100.64.0.0/10")
+        except ValueError:
+            allowed = False  # 普通域名（如自建公网域名）暂不放行，避免滥用
+    if not allowed:
         return Response(status_code=400)
 
     img = qrcode.make(clean)
@@ -79,9 +130,38 @@ def mobile_page(request: Request):
     """电脑上打开这个页面，手机扫码即可进后台。"""
     urls = lan_urls(request)
     first = urls[0] if urls else "http://电脑IP:8765"
+    port = request.url.port or 8765
+    ts_ip = tailscale_ip()
+    ts_url = f"http://{ts_ip}:{port}" if ts_ip else ""
     cards = "".join(
         f'<a class="addr" href="{u}" target="_blank">{u}</a>' for u in urls
     ) or '<div class="addr muted">未检测到局域网地址，请检查网络后刷新</div>'
+
+    if ts_url:
+        # 已装 Tailscale：直接给异地二维码，手机走 4G 也能连回这台电脑
+        remote_block = f"""
+<div class="remote ok">
+  <div class="rtitle">✅ 检测到异地通道已就绪（Tailscale）</div>
+  <p>下面这个码，手机用流量（4G/5G）在任意地方都能扫开，<b>前提：这台电脑保持开机联网</b>。</p>
+  <div class="qrwrap"><img class="qr" alt="异地访问二维码" src="/api/mobile/qr.png?url={ts_url}"></div>
+  <div class="addr">{ts_url}</div>
+</div>"""
+    else:
+        # 没装：给出两条真实可行的路，不再让用户干等
+        remote_block = """
+<div class="remote">
+  <div class="rtitle">🌍 手机离开这个 WiFi 还想用？两条路</div>
+  <div class="opt">
+    <b>方案 A · 免费：装 Tailscale（推荐先试）</b>
+    <p>这台电脑装一个 Tailscale 客户端，手机也装、登同一个账号。相当于拉了根加密网线，手机用流量在天涯海角都能连回这台电脑。<b>代价：电脑得开着。</b></p>
+    <p class="callout">装好后刷新本页，这里会自动出现异地二维码。不会装？双击运行安装包里的「一键配置远程访问.bat」，或直接问技术支持。</p>
+  </div>
+  <div class="opt">
+    <b>方案 B · 彻底：部署到云服务器</b>
+    <p>把整套系统放到一台 24 小时开机的云服务器上（约 30–60 元/月），配好域名和 HTTPS。手机在任何地方、连电脑都能关。<b>这是"下班只带手机"的终局方案。</b></p>
+    <p class="callout">按仓库里的《云服务器部署指南.md》一步步做，或发邮件让技术支持帮你部署。</p>
+  </div>
+</div>"""
     return HTMLResponse(f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -109,6 +189,15 @@ font-size:13px;margin-bottom:8px;word-break:break-all;text-decoration:none}}
 color:#8a6200;font-size:13px;line-height:1.8;text-align:left;margin-top:16px}}
 .foot{{border-top:1px solid #e4e9f2;margin-top:20px;padding-top:16px;color:#6b7688;font-size:13px;line-height:1.8}}
 .foot a{{color:#3f6fe8;font-weight:600}}
+.remote{{text-align:left;background:#eef4ff;border:1px solid #cfe0ff;border-radius:14px;padding:18px 20px;margin-top:18px}}
+.remote.ok{{background:#eafaf2;border-color:#bfe9d6}}
+.rtitle{{font-size:15px;font-weight:700;color:#28458c;margin-bottom:10px}}
+.remote.ok .rtitle{{color:#12734e}}
+.remote p{{color:#5a6678;font-size:13px;line-height:1.75;margin:6px 0}}
+.opt{{background:#fff;border:1px solid #e4e9f2;border-radius:10px;padding:12px 14px;margin-top:10px}}
+.opt b{{color:#1e2733;font-size:13px}}
+.opt .callout{{background:#fff8e8;border-radius:8px;padding:8px 10px;color:#8a6200;font-size:12px}}
+.remote .qrwrap{{margin:12px auto 8px}}
 </style></head><body><div class="box">
 <h1>📱 手机扫码进后台</h1>
 <p class="lead">照着下面 3 步做，30 秒就能在手机上用。</p>
@@ -120,7 +209,7 @@ color:#8a6200;font-size:13px;line-height:1.8;text-align:left;margin-top:16px}}
   <div class="s"><div class="num">3</div><div><b>输入账号密码登录</b><br><span>和电脑端一样。演示账号 admin / admin123（正式使用前请在「店铺设置」改密码）。想当 App 用，浏览器菜单里点「添加到主屏幕」。</span></div></div>
 </div>
 {cards}
-<div class="warn">⚠️ 电脑关机、或手机换成流量（4G/5G）就打不开了。要在外面随时用，需要部署到服务器——不会弄发邮件问我。</div>
+{remote_block}
 <div class="foot">卡住了？发邮件到 <a href="mailto:majiaao@kylinmake.cn">majiaao@kylinmake.cn</a>，一般当天回复。</div>
 </div></body></html>""")
 
