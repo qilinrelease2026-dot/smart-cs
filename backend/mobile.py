@@ -134,7 +134,7 @@ def mobile_page(request: Request):
     ts_ip = tailscale_ip()
     ts_url = f"http://{ts_ip}:{port}" if ts_ip else ""
     cards = "".join(
-        f'<a class="addr" href="{u}" target="_blank">{u}</a>' for u in urls
+        f'<a class="addr" href="{u}" target="_blank" rel="noopener">{u}</a>' for u in urls
     ) or '<div class="addr muted">未检测到局域网地址，请检查网络后刷新</div>'
 
     if ts_url:
