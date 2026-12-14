@@ -8,10 +8,9 @@
 
 ## 关于作者 / 商务合作
 
-- **作者**：JAY MA · KYLINT® 独立站增长与技术服务
+- **作者**：JAY MA
 - **联系邮箱**：majiaao@kylinmake.cn（定制开发、私有部署、平台官方授权对接，一般当天回复）
 - **源码仓库**：https://github.com/qilinrelease2026-dot/smart-cs
-- **服务网站**：https://kylinmake.cn · https://kirint.com
 
 开源免费使用；需要**付费定制、私有化部署、多平台官方接口对接、技术 support** 走上面的邮箱。
 
