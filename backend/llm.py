@@ -79,10 +79,67 @@ ELDER_KEYWORDS = ("老年人", "老人不会", "我年纪大", "看不清字")
 MINOR_KEYWORDS = ("未成年人", "我是小孩", "我今年十几岁", "学生党买")
 URGENT_KEYWORDS = ("超时", "等太久", "半天没回复", "急用", "很着急", "加急")
 
+# —— 情绪激动识别（对标国标「情绪激动扬言极端行为应优先转人工」）——
+# 只收明确带攻击性/极端否定的表达，避免"不好/不太满意/退一步"这类误伤正常咨询。
+# 三语覆盖：中文 + 英文 + 俄文，与海外买家语种一致。
+ANGER_KEYWORDS = (
+    # 中文：极端否定 / 侮辱 / 情绪失控
+    "气死我了", "气死", "太气人", "我很生气", "很生气", "好生气", "真生气",
+    "什么破", "破东西", "烂透了", "垃圾东西",
+    "什么垃圾", "你们垃圾", "无赖", "流氓", "狗屁", "见鬼", "疯了吧", "搞什么鬼",
+    "忍无可忍", "受够了", "再也不买", "我要曝光", "等着瞧",
+    # 英文
+    "furious", "outrageous", "ridiculous", "unacceptable", "disgusting",
+    "scam", "fraud", "what a joke", "never buying", "worst ever", "sue you",
+    "you idiots", "ridiculous service",
+    # 俄文
+    "возмутительно", "мошенники", "обман", "ужас",
+    "ни за что", "позор", "хамство",
+)
+# 误伤护栏：这些词出现时，即便句子里有情绪词也先不转（多为咨询/转述/否定式）
+ANGER_GUARD = (
+    "不垃圾", "不是垃圾", "不烂", "别生气", "不用生气", "不要生气", "开玩笑", "哈哈",
+    "不是说", "听说过", "别人说", "不代表", "don't worry", "just kidding", "not angry",
+)
+
+
+# 全大写怒吼必须搭配负面词才转——否则 "API TOKEN EXPIRED" 这类技术/system 消息会被误判。
+UPPER_ANGER_WORDS = (
+    "terrible", "awful", "ridiculous", "unacceptable", "furious", "outrageous",
+    "disgusting", "useless", "worst", "horrible", "scam", "fraud", "joke",
+    "angry", "upset", "stupid", "idiots", "sue", "refund", "never", "disappointed",
+    "fed up", "unhappy", "bad service", "poor service",
+)
+
+
+def _emotional_intensity(query: str) -> bool:
+    """识别强烈的情绪信号：连续感叹号、整句英文大写怒吼。
+
+    注意：传入的必须是**原始未 lower** 的文本，否则大写检测恒失效。
+    问号不作为情绪信号——"WHERE IS MY ORDER???" 是正常催单，不是发怒。
+    """
+    s = (query or "").strip()
+    # 连续 3 个及以上感叹号（中英文）—— 正常咨询极少这样写
+    if re.search(r"[!！]{3,}", s):
+        return True
+    # 纯英文陈述句且全大写怒吼（如 "THIS IS RIDICULOUS"）。
+    # 三重护栏防误伤：①带问号=正常催单 ②全大写 ③必须命中负面词。
+    # 这样 "API TOKEN EXPIRED"（技术陈述）不会被当情绪。
+    if "?" in s or "？" in s:
+        return False
+    letters = re.findall(r"[A-Za-z]", s)
+    words = re.findall(r"[A-Za-z]+", s)
+    if (len(letters) >= 10 and len(words) >= 2
+            and sum(c.isupper() for c in letters) / len(letters) >= 0.8
+            and any(w in s.lower() for w in UPPER_ANGER_WORDS)):
+        return True
+    return False
+
 
 def handoff_reason(query: str) -> str:
     """返回触发转人工的原因；空串表示不需要转。"""
-    q = (query or "").lower()
+    raw = (query or "").strip()
+    q = raw.lower()
     for label, words in (
         ("明确要求人工", HANDOFF_KEYWORDS),
         ("投诉/维权意向", COMPLAINT_KEYWORDS),
@@ -93,6 +150,13 @@ def handoff_reason(query: str) -> str:
     ):
         if any(w in q for w in words):
             return label
+    # 情绪激动：命中情绪词且无护栏词，或有强标点/大写信号。
+    # 放在最后，避免"我要投诉你们这些骗子"被优先标成情绪而非投诉。
+    guard_hit = any(g in q for g in ANGER_GUARD)
+    if not guard_hit:
+        angry_word = any(w.strip() in q for w in ANGER_KEYWORDS)
+        if angry_word or _emotional_intensity(raw):
+            return "客户情绪激动"
     return ""
 
 
