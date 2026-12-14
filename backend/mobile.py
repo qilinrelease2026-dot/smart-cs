@@ -210,7 +210,7 @@ color:#8a6200;font-size:13px;line-height:1.8;text-align:left;margin-top:16px}}
 </div>
 {cards}
 {remote_block}
-<div class="foot">卡住了？发邮件到 <a href="mailto:majiaao@kylinmake.cn">majiaao@kylinmake.cn</a>，一般当天回复。</div>
+<div class="foot">本系统由 <b>JAY MA® · KYLINT®</b> 开源 · <a href="https://kylinmake.cn">kylinmake.cn</a><br>卡住了？发邮件到 <a href="mailto:majiaao@kylinmake.cn">majiaao@kylinmake.cn</a>，一般当天回复。</div>
 </div></body></html>""")
 
 

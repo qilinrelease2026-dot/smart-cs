@@ -180,6 +180,10 @@
   .support-card b{display:block;color:var(--text);font-size:13px;margin-bottom:6px}
   .support-card a{color:var(--accent);word-break:break-all;font-weight:600}
   .support-card .tip{margin-top:8px;font-size:11px;line-height:1.6}
+  .author-card{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:11px;color:var(--muted)}
+  .author-card b{display:block;color:var(--text);font-size:12px;margin-bottom:5px}
+  .author-card a{color:var(--accent);display:inline-block;margin-right:10px;font-weight:600;text-decoration:none}
+  .author-card .tip{margin-top:6px;font-size:11px;line-height:1.6}
 
   .toast{position:fixed;bottom:24px;right:24px;background:var(--ok);color:#fff;padding:12px 20px;border-radius:10px;font-weight:600;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;z-index:99}
   .toast.show{opacity:1;transform:translateY(0)}
@@ -198,7 +202,7 @@
     .cards{grid-template-columns:repeat(2,1fr);gap:10px}
     .card{padding:14px}.card .num{font-size:24px}
     .steps{grid-template-columns:1fr;gap:10px}.welcome{padding:18px 16px}
-    .support-card{display:none}
+    .support-card,.author-card{display:none}
     .panel{padding:14px;min-width:0}
     table{display:block;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
     .toolbar{flex-wrap:wrap;gap:8px}.toolbar input{min-width:120px}
@@ -254,6 +258,14 @@
         <div>技术支持 / 定制开发</div>
         <a href="mailto:majiaao@kylinmake.cn">majiaao@kylinmake.cn</a>
         <div class="tip">遇到问题、要开新店铺或调套餐，直接发邮件，一般当天回复。</div>
+      </div>
+      <div class="author-card">
+        <b>JAY MA® · KYLINT®</b>
+        <div>开源作者 / 商务合作</div>
+        <a href="https://kylinmake.cn" target="_blank" rel="noopener">kylinmake.cn</a>
+        <a href="https://kirint.com" target="_blank" rel="noopener">kirint.com</a>
+        <a href="https://github.com/qilinrelease2026-dot/smart-cs" target="_blank" rel="noopener">GitHub 源码</a>
+        <div class="tip">定制开发 · 私有部署 · 平台授权对接：majiaao@kylinmake.cn</div>
       </div>
     </div>
     <div class="main">

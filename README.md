@@ -6,6 +6,17 @@
 
 ---
 
+## 关于作者 / 商务合作
+
+- **作者**：JAY MA · KYLINT® 独立站增长与技术服务
+- **联系邮箱**：majiaao@kylinmake.cn（定制开发、私有部署、平台官方授权对接，一般当天回复）
+- **源码仓库**：https://github.com/qilinrelease2026-dot/smart-cs
+- **服务网站**：https://kylinmake.cn · https://kirint.com
+
+开源免费使用；需要**付费定制、私有化部署、多平台官方接口对接、技术 support** 走上面的邮箱。
+
+---
+
 ## 一、跑起来
 
 ### 方式 A：Windows 一键安装（推荐给非技术用户）
@@ -208,7 +219,7 @@ smart-cs/
 ├── DEPLOY.md                # 云服务器部署指南（手机随时可用，电脑可关机）
 ├── backend/adapters/PLATFORMS.md  # 国内 + 海外平台官方接入说明
 ├── .env.example             # 环境变量示例（含 Ozon 授权项）
-├── LICENSE                  # MIT
+├── LICENSE                  # GNU AGPL-3.0（全文）
 └── README.md
 ```
 
@@ -220,6 +231,14 @@ smart-cs/
 
 ## 七、开源许可
 
-MIT License，详见 `LICENSE`。允许商用、修改、私有部署；保留版权声明即可。
+**GNU Affero General Public License v3.0（AGPL-3.0）**，版权归 JAY MA，全文见 `LICENSE`。
+
+相比 MIT，AGPL 的核心约束：
+
+- 允许**免费使用、修改、私有部署、商用**；
+- 如果你**修改了源码并通过网络向用户提供服务**（比如自己改成 SaaS 对外运营），必须向用户提供你修改版的**完整源码**——这就是 AGPL 的"网络分发也算分发"条款（第 13 节），防止拿开源代码改一改就闭源卖服务；
+- 不提供任何担保，详见许可证全文。
+
+> 需要闭源商用的话，联系 majiaao@kylinmake.cn 谈**商业授权**（双许可模式下可绕开 AGPL 的开源义务）。
 
 只使用官方开放接口，不包含任何绕过平台风控、模拟人工、批量骚扰的能力。请遵守目标平台的服务条款与所在地法律（《人工智能生成合成内容标识办法》等）。
