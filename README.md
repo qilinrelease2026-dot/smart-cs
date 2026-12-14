@@ -219,6 +219,9 @@ smart-cs/
 ├── backend/adapters/PLATFORMS.md  # 国内 + 海外平台官方接入说明
 ├── .env.example             # 环境变量示例（含 Ozon 授权项）
 ├── LICENSE                  # GNU AGPL-3.0（全文）
+├── CONTRIBUTING.md          # 贡献指南（开发环境/代码约定/自查清单）
+├── CODE_OF_CONDUCT.md       # 行为准则
+├── .github/                 # Issue 模板 / PR 模板 / 讨论入口
 └── README.md
 ```
 
@@ -241,3 +244,16 @@ smart-cs/
 > 需要闭源商用的话，联系 majiaao@kylinmake.cn 谈**商业授权**（双许可模式下可绕开 AGPL 的开源义务）。
 
 只使用官方开放接口，不包含任何绕过平台风控、模拟人工、批量骚扰的能力。请遵守目标平台的服务条款与所在地法律（《人工智能生成合成内容标识办法》等）。
+
+---
+
+## 八、参与贡献
+
+欢迎报 bug、提建议、直接改代码：
+
+- 📖 **[贡献指南 CONTRIBUTING.md](CONTRIBUTING.md)** — 开发环境、代码约定、提交前自查清单
+- 🐛 **[报 Bug](.github/ISSUE_TEMPLATE/bug_report.md)** / 💡 **[提功能建议](.github/ISSUE_TEMPLATE/feature_request.md)** — 点仓库 Issues 页也有对应模板可选
+- 🤝 **[行为准则 CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** — 友好、包容、互相尊重
+- 📧 一对一定制 / 私有部署 / 商业授权：**majiaao@kylinmake.cn**
+
+开源不易，哪怕只是点个 ⭐ Star、或提一条你真实遇到的 bug，都是很大的帮助。

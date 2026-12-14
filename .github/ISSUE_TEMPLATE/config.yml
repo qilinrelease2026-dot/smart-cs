@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 咨询与商务合作
+    url: https://github.com/qilinrelease2026-dot/smart-cs/discussions
+    about: 使用问题、部署求助、定制开发、平台授权对接，欢迎讨论
+  - name: 📧 邮件联系作者
+    url: mailto:majiaao@kylinmake.cn
+    about: 需要私有化部署、商业授权或一对一技术支持，可直接发邮件
