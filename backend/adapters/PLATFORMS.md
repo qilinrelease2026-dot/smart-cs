@@ -54,6 +54,45 @@
 > 安全：webhook 地址带随机 tenant_key（不可猜）；未配置 `OZON_WEBHOOK_SECRET`
 > 时验签默认拒绝，只有显式 `allow_unsigned_debug=True` 才放行本地调试请求。
 
+## WhatsApp Business（翻译 + 自动回复，已实现）
+
+面向外贸卖家最痛的**语言关**：客户用英文/俄文发文字或语音，系统自动译成中文走知识库应答，
+再把回复译回客户语言；AI 回复带明示标识，命中投诉/情绪/转人工信号立刻交真人。
+
+| 项目 | 说明 |
+|---|---|
+| 通道 | Meta 官方 WhatsApp Business Cloud API（不用任何协议号 / 非官方客户端） |
+| 能力 | 文字翻译双向、语音消息下载转写后走同一应答链、语种自动识别（中/英/俄） |
+| 合规 | HMAC-SHA256 验签（默认拒绝未签名）、明示 AI 标识、只回主动咨询、租户级限流 |
+| 状态 | 代码已实现并回归测试；**需使用者自己的 Meta 账号与号码授权才能真发消息** |
+
+> 先说实话：系统不代申请 Meta 账号、不代买号码、不预置任何客户凭据。
+> 没有 Meta Business 后台的 App Secret / 长期 token / 电话号码 ID，接口会直接报错，不会假装接通。
+
+### WhatsApp 接入步骤（拿到 Meta 授权后照做）
+
+1. 使用者自己在 Meta Business 后台：建应用 → 添加 WhatsApp 产品 → 买号码 →
+   创建系统用户并生成**长期 access token**，记下 App Secret、Phone Number ID。
+2. 在 `.env`（或服务器环境变量）配置：
+   ```bash
+   WHATSAPP_APP_SECRET=你的AppSecret          # webhook 验签，必填
+   WHATSAPP_ACCESS_TOKEN=你的长期token        # 下载语音 + 发消息
+   WHATSAPP_PHONE_NUMBER_ID=你的号码ID
+   WHATSAPP_VERIFY_TOKEN=自定义校验串         # 订阅握手用
+   WHATSAPP_ASR_ENDPOINT=                    # 可选：语音转写端点，不填则语音引导改文字
+   WHATSAPP_ASR_KEY=
+   ```
+3. 在后台复制本租户 widget_key，拼出 webhook 地址：
+   `https://你的域名/api/adapter/whatsapp/webhook/{widget_key}`
+4. 到 Meta Business → WhatsApp → Configuration 订阅 webhook，填入上面地址与 Verify Token，
+   勾选 `messages` 字段；Meta 会发 GET 握手，token 匹配即完成订阅。
+5. 客户发消息 → Meta 推 webhook → 验签 → 译中 → 统一 answer() → 回译 → 官方 API 回写。
+6. 语音转写端点需为 OpenAI 兼容格式（`POST multipart`，返回 `{"text": "..."}`）；
+   未配置时系统发多语言提示引导客户改发文字，**绝不假装听懂**。
+
+> 费用：Meta 自 2026-10 起按已送达消息条数计费，每号每月约 1000 条 service 类消息免费，
+> 具体免费额度与费率以 Meta 当期政策为准；营销类模板消息通常不免费。费用由使用者自担。
+
 ## 为什么这样不会被平台判违规
 
 平台风控针对的是这几类行为，本系统**全部不做**：

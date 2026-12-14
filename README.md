@@ -84,6 +84,7 @@ Both the console and the widget are mobile-friendly: single-column narrow layout
 | Store settings | ✅ | Greeting, fallback text, thresholds, rate limits — all live-editable |
 | Standalone-site widget | ✅ | Self-contained `widget.js`, paste one line |
 | Marketplace adapters | 🟡 Skeleton | `backend/adapters/base.py` contract + integration docs |
+| WhatsApp translation + auto-reply | ✅ | Meta official Cloud API: Chinese/English/Russian text & voice auto-translation and replies, explicit AI label; requires the operator's own Meta authorization |
 | Plans & quotas | ✅ | Four tiers; seat / auto-reply / conversation limits per tier, blocked automatically when exceeded |
 | Platform account provisioning | ✅ | Super admin creates stores, changes plans, enables/disables |
 | Seat management | ✅ | Each store can open multiple agent seats with independent logins; the owner doesn't occupy a seat |
@@ -195,9 +196,10 @@ smart-cs/
 │   ├── db.py                # Multi-tenant models
 │   ├── llm.py               # Knowledge retrieval + Zhipu answers + anti-hallucination + rate limiting
 │   ├── actions.py           # Actions: address-change executor (identity check / status check / audit trail)
+│   ├── translate.py         # Multilingual detection & translation (zh/en/ru, reuses GLM, graceful fallback without a key)
 │   ├── geo.py               # Visitor IP geolocation (cache + timeout fallback)
 │   ├── mobile.py            # QR page, remote (Tailscale) detection, PWA assets
-│   ├── adapters/            # Platform adapters (base contract + Ozon skeleton + official integration guide)
+│   ├── adapters/            # Platform adapters (base contract + WhatsApp translation/reply + Ozon skeleton + official integration guide)
 │   ├── requirements.txt
 │   └── data/                # SQLite data + random secret (generated on first run, never commit)
 ├── frontend/index.html      # Merchant console (single file, light UI, mobile-ready + PWA + 中/EN/RU)
@@ -209,7 +211,7 @@ smart-cs/
 ├── setup-remote-access.bat  # One-click Tailscale setup for remote phone access (free)
 ├── DEPLOY.md                # Cloud deployment guide (phone anywhere, PC can be off)
 ├── backend/adapters/PLATFORMS.md  # Domestic + overseas official platform channels
-├── .env.example             # Environment variable sample (incl. Ozon credentials)
+├── .env.example             # Environment variable sample (incl. Ozon / WhatsApp official credentials)
 ├── LICENSE                  # GNU AGPL-3.0 (full text)
 ├── CONTRIBUTING.md          # Contribution guide
 ├── CODE_OF_CONDUCT.md       # Code of conduct

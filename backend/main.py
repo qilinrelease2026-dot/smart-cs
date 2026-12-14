@@ -1176,6 +1176,53 @@ async def ozon_webhook(tenant_key: str, request: Request, db: Session = Depends(
     return result
 
 
+@app.get("/api/adapter/whatsapp/webhook/{tenant_key}")
+async def whatsapp_webhook_verify(tenant_key: str, request: Request):
+    """Meta Cloud API webhook 首次订阅校验握手。
+
+    Meta 订阅时会带 hub.mode=subscribe & hub.verify_token & hub.challenge 访问此 GET，
+    token 匹配时原样返回 challenge，否则 403。verify_token 走环境变量，无硬编码。
+    """
+    expected = os.getenv("WHATSAPP_VERIFY_TOKEN", "")
+    mode = request.query_params.get("hub.mode", "")
+    token = request.query_params.get("hub.verify_token", "")
+    challenge = request.query_params.get("hub.challenge", "")
+    if mode == "subscribe" and expected and token == expected:
+        return Response(content=challenge, media_type="text/plain")
+    raise HTTPException(403, "webhook 校验失败")
+
+
+@app.post("/api/adapter/whatsapp/webhook/{tenant_key}")
+async def whatsapp_webhook(tenant_key: str, request: Request, db: Session = Depends(get_db)):
+    """WhatsApp 消息回调：外语/语音 -> 翻译 -> 统一应答 -> 回译 -> 官方回写。
+
+    tenant_key 是租户随机 widget_key；生产必须配置 WHATSAPP_APP_SECRET 开启 HMAC 验签。
+    凭据（access token / phone number id）由使用者在 Meta Business 后台自行申请并配置。
+    """
+    tenant = db.query(Tenant).filter(Tenant.widget_key == tenant_key).first()
+    if not tenant:
+        raise HTTPException(404, "租户不存在")
+
+    from adapters.whatsapp import WhatsAppAdapter
+
+    raw = await request.body()
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(400, "非法 JSON")
+
+    adapter = WhatsAppAdapter(db, tenant, {
+        "app_secret": os.getenv("WHATSAPP_APP_SECRET", ""),
+        "access_token": os.getenv("WHATSAPP_ACCESS_TOKEN", ""),
+        "phone_number_id": os.getenv("WHATSAPP_PHONE_NUMBER_ID", ""),
+    })
+    headers = {k.lower(): v for k, v in request.headers.items()}
+    result = adapter.handle(payload, headers=headers, body=raw)
+    if not result.get("ok"):
+        raise HTTPException(403, str(result.get("error", "处理失败")))
+    return result
+
+
 # ---------------- 静态资源 ----------------
 
 

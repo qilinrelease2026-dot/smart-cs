@@ -87,6 +87,7 @@ python -m venv .venv
 | 店铺设置 | ✅ | 欢迎语、兜底话术、阈值、限流值实时生效 |
 | 独立站挂件 | ✅ | 自包含 `widget.js`，贴一行代码即用 |
 | 国内平台适配器 | 🟡 骨架 | `backend/adapters/base.py` 统一契约，文档齐全 |
+| WhatsApp 翻译+自动回复 | ✅ | 走 Meta 官方 Cloud API：中英俄文字/语音自动互译应答，明示 AI 标识，需使用者自有 Meta 授权 |
 | 套餐与配额 | ✅ | 四档套餐，客服号/自动回复/会话按档限额，超限自动拦截 |
 | 平台开号 | ✅ | 超管一键开店、改套餐、停用/启用 |
 | 坐席管理 | ✅ | 每个店铺可开多个客服号独立登录，店主不占名额 |
@@ -198,9 +199,10 @@ smart-cs/
 │   ├── db.py                # 多租户数据模型
 │   ├── llm.py               # 知识召回 + 智谱应答 + 防幻觉 + 限流
 │   ├── actions.py           # 能办事：改地址执行器（身份核验/状态校验/留痕）
+│   ├── translate.py         # 多语言检测与翻译（中英俄，复用 GLM，无 Key 自动降级）
 │   ├── geo.py               # 访客 IP 归属国查询（缓存 + 超时兜底）
 │   ├── mobile.py            # 手机扫码页、异地(Tailscale)检测、二维码、PWA 资源
-│   ├── adapters/            # 平台适配器（base 契约 + Ozon 骨架 + 官方接入指南）
+│   ├── adapters/            # 平台适配器（base 契约 + WhatsApp 翻译回复 + Ozon 骨架 + 官方接入指南）
 │   ├── requirements.txt
 │   └── data/                # SQLite 数据 + 随机密钥（首次启动自动生成，勿提交）
 ├── frontend/index.html      # 商家后台（单文件，亮色 UI，手机自适应 + PWA + 中/英/俄三语）
@@ -209,7 +211,7 @@ smart-cs/
 ├── setup-remote-access.bat  # 一键配置 Tailscale，手机异地访问（免费方案）
 ├── DEPLOY.md                # 云服务器部署指南（手机随时可用，电脑可关机）
 ├── backend/adapters/PLATFORMS.md  # 国内 + 海外平台官方接入说明
-├── .env.example             # 环境变量示例（含 Ozon 授权项）
+├── .env.example             # 环境变量示例（含 Ozon / WhatsApp 官方授权项）
 ├── LICENSE                  # GNU AGPL-3.0（全文）
 ├── CONTRIBUTING.md          # 贡献指南（开发环境/代码约定/自查清单）
 ├── CODE_OF_CONDUCT.md       # 行为准则
