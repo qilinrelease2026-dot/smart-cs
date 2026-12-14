@@ -1,0 +1,35 @@
+# === 密钥与本地数据：绝对不能提交 ===
+backend/data/
+*.key
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# === Python 运行环境与缓存 ===
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# === 环境变量（可能含密钥） ===
+.env
+.env.*
+!.env.example
+
+# === 本地测试脚本（含绝对路径，不适合公开） ===
+backend/_order_test.sh
+
+# === 日志与临时文件 ===
+*.log
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
+
+# === 编辑器 ===
+.idea/
+.vscode/

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>客服挂件效果预览</title>
+<style>
+  body{margin:0;font-family:system-ui,"Microsoft YaHei",sans-serif;background:#f4f6fb;color:#222;min-height:100vh}
+  .site{ max-width:900px;margin:0 auto;padding:40px 24px }
+  .banner{background:linear-gradient(135deg,#2b3a67,#5b8cff);color:#fff;border-radius:18px;padding:40px}
+  .banner h1{margin:0 0 10px;font-size:28px}
+  .banner p{opacity:.85;margin:0}
+  .note{margin-top:20px;background:#fff;border:1px solid #e8ecf4;border-radius:12px;padding:20px;color:#555;line-height:1.9;font-size:14px}
+  .note b{color:#222}
+</style>
+</head>
+<body>
+  <div class="site">
+    <div class="banner">
+      <h1>这是模拟的独立站页面</h1>
+      <p>右下角就是您配置好的客服挂件 · 可以直接发消息测试</p>
+    </div>
+    <div class="note">
+      <b>测试建议：</b><br>
+      1. 问「怎么发货？」→ 验证知识库命中<br>
+      2. 问「我的订单到哪了」→ 验证订单感知（需带订单参数，见下）<br>
+      3. 问「今天天气怎么样」→ 验证无关问题走兜底<br>
+      4. 说「转人工」→ 验证人工接管后 AI 不再抢答<br>
+      <span style="color:#5b8cff">带订单演示：在网址后加 <code>&amp;order_no=SO20261213001</code> 或 <code>&amp;customer_ref=13800138000</code>，客服就能认出这单并报出物流。</span>
+    </div>
+  </div>
+  <script>
+    var params = new URLSearchParams(location.search);
+    var key = params.get('key');
+    if (key) {
+      var s = document.createElement('script');
+      s.src = location.origin + '/widget.js';
+      s.setAttribute('data-key', key);
+      var orderNo = params.get('order_no');
+      var customerRef = params.get('customer_ref');
+      if (orderNo) s.setAttribute('data-order-no', orderNo);
+      if (customerRef) s.setAttribute('data-customer-ref', customerRef);
+      document.body.appendChild(s);
+    }
+  </script>
+</body>
+</html>

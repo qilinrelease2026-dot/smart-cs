@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#5b8cff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<title>智能客服 · 商家后台</title>
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#131720; --panel2:#191e2a; --line:#252b39;
+    --text:#e8ecf4; --muted:#8b94a8; --accent:#5b8cff; --accent2:#7c5cff;
+    --ok:#2ecc8f; --warn:#ffb648; --danger:#ff5c72;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6;min-height:100vh}
+  button,input,textarea,select{font-family:inherit;font-size:inherit}
+  button{cursor:pointer}
+  a{color:var(--accent);text-decoration:none}
+
+  /* 登录 */
+  #login{display:flex;align-items:center;justify-content:center;min-height:100vh;background:radial-gradient(circle at 30% 20%,#1b2440 0%,var(--bg) 55%)}
+  .login-card{width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:36px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  .login-card h1{font-size:22px;margin-bottom:6px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;color:transparent}
+  .login-card p{color:var(--muted);margin-bottom:26px;font-size:13px}
+  .field{margin-bottom:16px}
+  .field label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+  input,textarea,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:10px 12px;outline:none;transition:border .2s}
+  input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+  textarea{resize:vertical;min-height:80px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--accent);color:#fff;border:none;border-radius:9px;padding:10px 16px;font-weight:600;transition:filter .2s}
+  .btn:hover{filter:brightness(1.12)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+  .btn.ghost:hover{color:var(--text);border-color:var(--accent)}
+  .btn.danger{background:transparent;border:1px solid var(--danger);color:var(--danger)}
+  .btn.sm{padding:6px 10px;font-size:12px}
+  .btn.full{width:100%;margin-top:8px}
+  .err{color:var(--danger);font-size:12px;min-height:18px;margin-top:6px}
+
+  /* 主布局 */
+  #app{display:none;min-height:100vh}
+  .topbar{height:60px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 28px;gap:14px;background:var(--panel)}
+  .brand{font-weight:800;font-size:17px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;color:transparent}
+  .topbar .spacer{flex:1}
+  .shop-name{color:var(--muted);font-size:13px}
+  .layout{display:flex;min-height:calc(100vh - 60px)}
+  .sidebar{width:210px;border-right:1px solid var(--line);padding:20px 12px;background:var(--panel)}
+  .nav-item{display:block;padding:10px 14px;border-radius:9px;color:var(--muted);cursor:pointer;margin-bottom:4px;transition:.15s}
+  .nav-item:hover{background:var(--panel2);color:var(--text)}
+  .nav-item.active{background:linear-gradient(90deg,rgba(91,140,255,.18),transparent);color:var(--accent);font-weight:600}
+  .main{flex:1;padding:28px 34px;max-width:1100px}
+  .page{display:none}
+  .page.active{display:block}
+  h2{font-size:20px;margin-bottom:4px}
+  .subtitle{color:var(--muted);font-size:13px;margin-bottom:24px}
+
+  /* 概览 */
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .card .num{font-size:30px;font-weight:800;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;color:transparent}
+  .card .lbl{color:var(--muted);font-size:12px;margin-top:4px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:20px}
+  .panel h3{font-size:15px;margin-bottom:14px}
+  .embed-code{background:#0a0c11;border:1px solid var(--line);border-radius:9px;padding:14px;font-family:Consolas,Monaco,monospace;font-size:12px;color:#9fd0ff;word-break:break-all;line-height:1.7}
+
+  /* 知识库 */
+  .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+  .toolbar input{flex:1;min-width:200px}
+  .kb-list{display:flex;flex-direction:column;gap:10px}
+  .kb-item{display:flex;gap:14px;align-items:flex-start;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+  .kb-item.off{opacity:.45}
+  .kb-body{flex:1}
+  .kb-q{font-weight:600;margin-bottom:3px}
+  .kb-a{color:var(--muted);font-size:13px}
+  .tag{display:inline-block;background:rgba(91,140,255,.14);color:var(--accent);font-size:11px;padding:2px 8px;border-radius:20px;margin-right:8px}
+  .kb-actions{display:flex;gap:6px;flex-shrink:0}
+  .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50;align-items:center;justify-content:center;padding:20px}
+  .modal.show{display:flex}
+  .modal-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px;width:560px;max-width:100%;max-height:90vh;overflow:auto}
+  .modal-card h3{margin-bottom:18px}
+  .tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+  .tab{padding:8px 14px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .tabpane{display:none}
+  .tabpane.active{display:block}
+  .hint{color:var(--muted);font-size:12px;margin:8px 0 14px}
+
+  /* 会话 */
+  .conv-layout{display:grid;grid-template-columns:280px 1fr;gap:16px}
+  .conv-list{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .conv-row{padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;background:var(--panel)}
+  .conv-row:hover{background:var(--panel2)}
+  .conv-row.active{background:rgba(91,140,255,.12)}
+  .conv-row .who{font-weight:600;font-size:13px}
+  .conv-row .last{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .conv-row .meta{font-size:11px;color:var(--muted);margin-top:3px}
+  .chat-box{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:16px;height:440px;overflow:auto}
+  .msg{margin-bottom:12px;max-width:78%;padding:9px 13px;border-radius:12px;font-size:13px}
+  .msg.user{background:var(--accent);color:#fff;margin-left:auto;border-bottom-right-radius:3px}
+  .msg.assistant{background:var(--panel2);border:1px solid var(--line);border-bottom-left-radius:3px}
+  .empty{color:var(--muted);text-align:center;padding:60px 0}
+  .status-pill{font-size:11px;padding:2px 8px;border-radius:20px;background:rgba(46,204,143,.14);color:var(--ok)}
+  .status-pill.human{background:rgba(255,182,72,.14);color:var(--warn)}
+
+  /* 接入向导 */
+  .install-layout{display:grid;grid-template-columns:minmax(320px,1fr) minmax(360px,1.1fr);gap:20px;align-items:start}
+  .logo-row{display:flex;gap:14px;align-items:center}
+  .logo-preview{width:64px;height:64px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;overflow:hidden;border:3px solid #fff;box-shadow:0 4px 14px rgba(91,140,255,.4)}
+  .logo-preview img{width:100%;height:100%;object-fit:cover}
+  .color-row{display:flex;gap:12px;align-items:center}
+  .swatches{display:flex;gap:7px;flex-wrap:wrap}
+  .swatch{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:.15s}
+  .swatch:hover{transform:scale(1.15)}
+  .swatch.active{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+  .seg{display:flex;gap:6px}
+  .seg-btn{flex:1;padding:9px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:9px;transition:.15s}
+  .seg-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(91,140,255,.12);font-weight:600}
+  .preview-stage{position:relative;height:330px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(135deg,#1a2233,#0e1119)}
+  .pw{position:absolute;bottom:20px;width:300px;height:270px;background:#fff;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  .ph{padding:12px;display:flex;align-items:center;gap:9px;color:#fff;background:linear-gradient(135deg,#5b8cff,#3f6fd8);flex-shrink:0}
+  .ph b{font-size:14px;display:block}.ph span{font-size:10px;opacity:.85;display:block}
+  .pa{width:36px;height:36px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;font-size:18px}
+  .pa img{width:100%;height:100%;object-fit:cover}
+  .pm{flex:1;background:#f7f9fc;padding:12px;overflow:auto}
+  .pm .m{max-width:82%;padding:8px 11px;border-radius:11px;font-size:12px;background:#fff;border:1px solid #e8ecf4;color:#222}
+  .pi{display:flex;border-top:1px solid #e8ecf4;flex-shrink:0}
+  .pi input{flex:1;border:none;outline:none;padding:10px;font-size:12px;color:#222;background:#fff;border-radius:0}
+  .pi button{border:none;background:#5b8cff;color:#fff;padding:0 15px;font-size:12px}
+  .pfab{position:absolute;bottom:20px;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-size:22px;background:linear-gradient(135deg,#5b8cff,#3f6fd8);box-shadow:0 6px 18px rgba(91,140,255,.5)}
+  .pfab img{width:100%;height:100%;object-fit:cover}
+  details summary::-webkit-details-marker{display:none}
+
+  /* 套餐 / 客服号 / 平台管理 */
+  .quota-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .quota-item{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+  .quota-item .qh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}
+  .quota-item .qh b{font-size:13px}
+  .quota-item .qh span{font-size:12px;color:var(--muted)}
+  .bar{height:7px;background:#0b0e14;border-radius:20px;overflow:hidden}
+  .bar>i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+  .bar>i.warn{background:linear-gradient(90deg,var(--warn),#ff8c42)}
+  .bar>i.full{background:var(--danger)}
+  .seat-row{display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px 16px;margin-bottom:9px}
+  .seat-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+  .seat-row .smeta{flex:1}
+  .seat-row .smeta b{font-size:13px}
+  .seat-row .smeta span{font-size:11px;color:var(--muted);display:block}
+  .tenant-row{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr auto;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px 16px;margin-bottom:9px;font-size:13px}
+  .tenant-row .tname{font-weight:600}
+  .tenant-row .tname span{display:block;font-size:11px;color:var(--muted);font-weight:400}
+  .pill{display:inline-block;font-size:11px;padding:2px 9px;border-radius:20px;background:rgba(91,140,255,.15);color:var(--accent)}
+  .pill.ok{background:rgba(46,204,143,.14);color:var(--ok)}
+  .pill.off{background:rgba(255,92,114,.14);color:var(--danger)}
+  .plan-card{border:1px solid var(--line);border-radius:11px;padding:14px 16px;background:var(--panel2)}
+  .plan-card b{font-size:14px}
+  .plan-card .price{color:var(--accent);font-weight:800;font-size:18px;margin:6px 0}
+  .plan-card .pd{font-size:11px;color:var(--muted);line-height:1.8}
+
+  .toast{position:fixed;bottom:24px;right:24px;background:var(--ok);color:#062015;padding:12px 20px;border-radius:10px;font-weight:600;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;z-index:99}
+  .toast.show{opacity:1;transform:translateY(0)}
+  /* 手机端：窄侧栏 + 单列内容 + 触控友好，不改变功能入口 */
+  @media(max-width:820px){
+    .topbar{height:54px;padding:0 12px;gap:8px}.topbar .shop-name{display:none}
+    .brand{font-size:15px}.layout{min-height:calc(100vh - 54px)}
+    .sidebar{width:58px;padding:12px 5px;flex:0 0 58px}
+    .nav-item{font-size:0;padding:11px 0;text-align:center;margin-bottom:2px}
+    .nav-item::first-letter{font-size:18px}
+    .main{padding:16px 12px;max-width:100%;min-width:0}
+    .cards{grid-template-columns:repeat(2,1fr);gap:10px}
+    .card{padding:14px}.card .num{font-size:24px}
+    .panel{padding:14px;min-width:0}
+    table{display:block;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+    .toolbar{flex-wrap:wrap;gap:8px}.toolbar input{min-width:120px}
+    .conv-layout,.install-layout,.quota-grid,.tenant-row{grid-template-columns:1fr}
+    .login-card{width:auto;max-width:100%;padding:26px 20px;margin:0 12px}
+    .modal-card{width:100%;padding:18px;max-height:92vh}
+    input,textarea,select,.btn{padding:10px 12px;font-size:16px} /* iOS 聚焦不自动放大 */
+    .btn.sm{padding:8px 10px;font-size:13px}
+    .toast{left:16px;right:16px;text-align:center}
+  }
+  @media(max-width:420px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="login-card">
+    <h1>智能客服 · 商家后台</h1>
+    <p>多平台接入 · 喂资料即答 · 合规人工兜底</p>
+    <div class="field"><label>账号</label><input id="loginUser" value="admin" autocomplete="username"></div>
+    <div class="field"><label>密码</label><input id="loginPass" type="password" value="admin123" autocomplete="current-password"></div>
+    <div class="err" id="loginErr"></div>
+    <button class="btn full" onclick="doLogin()">登 录</button>
+  </div>
+</div>
+
+<div id="app">
+  <div class="topbar">
+    <div class="brand">智能客服</div>
+    <div class="spacer"></div>
+    <div class="shop-name" id="shopName"></div>
+    <button class="btn ghost sm" onclick="logout()">退出</button>
+  </div>
+  <div class="layout">
+    <div class="sidebar">
+      <div class="nav-item active" data-page="overview" onclick="go('overview')">📊 概览</div>
+      <div class="nav-item" data-page="insights" onclick="go('insights')">📈 数据看板</div>
+      <div class="nav-item" data-page="knowledge" onclick="go('knowledge')">📚 知识库</div>
+      <div class="nav-item" data-page="orders" onclick="go('orders')">📦 订单管理</div>
+      <div class="nav-item" data-page="install" onclick="go('install')">🔌 独立站接入</div>
+      <div class="nav-item" data-page="seats" onclick="go('seats')">👥 客服号</div>
+      <div class="nav-item" data-page="conversations" onclick="go('conversations')">💬 会话记录</div>
+      <div class="nav-item" data-page="settings" onclick="go('settings')">⚙️ 店铺设置</div>
+      <div class="nav-item" data-page="platform" id="navPlatform" style="display:none" onclick="go('platform')">🏢 平台管理</div>
+    </div>
+    <div class="main">
+
+      <div class="page active" id="page-overview">
+        <h2>概览</h2>
+        <div class="subtitle" id="overviewSub">店铺智能客服运行一览</div>
+        <div class="panel" id="planPanel" style="padding:18px 22px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+            <div>
+              <span class="tag" id="planBadge">体验版</span>
+              <b id="planName">当前套餐</b>
+              <span class="hint" id="planStatus" style="margin-left:8px"></span>
+            </div>
+            <span class="hint" style="margin:0">客服号 / 自动回复 / 会话按月计，用量见下</span>
+          </div>
+          <div class="quota-grid" id="quotaGrid"></div>
+        </div>
+        <div class="cards">
+          <div class="card"><div class="num" id="sKb">0</div><div class="lbl">知识条目</div></div>
+          <div class="card"><div class="num" id="sConv">0</div><div class="lbl">总会话</div></div>
+          <div class="card"><div class="num" id="sToday">0</div><div class="lbl">今日会话</div></div>
+          <div class="card"><div class="num" id="sMsg">0</div><div class="lbl">消息总数</div></div>
+        </div>
+        <div class="panel">
+          <h3>独立站接入</h3>
+          <div class="hint">上传 LOGO、选好颜色位置，在「独立站接入」里一键生成代码。访客主动咨询才触发，不主动弹窗骚扰。</div>
+          <button class="btn" style="margin-top:6px" onclick="go('install')">前往接入向导 →</button>
+        </div>
+        <div class="panel">
+          <h3>合规说明</h3>
+          <div class="hint" style="margin:0">
+            ① 仅响应客户主动发起的咨询，不主动群发；② 每个访客每分钟有频率上限；
+            ③ 客户说「转人工」或连续答不上来立即切人工；④ 国内平台只接官方开放 API，无任何规避风控能力。
+          </div>
+        </div>
+      </div>
+
+      <div class="page" id="page-insights">
+        <h2>数据看板 · 转化归因</h2>
+        <div class="subtitle">看清客服到底替你干了多少活、带来了多少潜在成交。数据来自真实咨询。</div>
+        <div class="cards">
+          <div class="card"><div class="num" id="iTotal">0</div><div class="lbl">总咨询会话</div></div>
+          <div class="card"><div class="num" id="iResolved">0</div><div class="lbl">AI 独立解决</div></div>
+          <div class="card"><div class="num" id="iRate">0%</div><div class="lbl">AI 解决率</div></div>
+          <div class="card"><div class="num" id="iIntent">0</div><div class="lbl">意向咨询</div></div>
+        </div>
+        <div class="panel">
+          <h3>解决 vs 转人工</h3>
+          <div class="hint" id="iHandoff">—</div>
+          <div style="height:14px;background:var(--panel2);border-radius:8px;margin-top:12px;overflow:hidden;display:flex">
+            <div id="iBarAi" style="background:var(--ok);height:100%;width:0"></div>
+            <div id="iBarHuman" style="background:#ffb44d;height:100%;width:0"></div>
+          </div>
+          <div class="hint" style="margin-top:8px"><span style="color:var(--ok)">■</span> AI 独立解决　<span style="color:#ffb44d">■</span> 转人工</div>
+        </div>
+        <div class="install-layout" style="margin-top:16px">
+          <div class="panel">
+            <h3>高频问题 TOP 10</h3>
+            <div class="hint">买家最关心什么，一眼看清，可针对性补知识库。</div>
+            <div id="iHot" class="kb-list" style="margin-top:12px"></div>
+          </div>
+          <div class="panel">
+            <h3>近 14 天咨询趋势</h3>
+            <div class="hint">按会话首条消息日期统计。</div>
+            <div id="iTrend" style="margin-top:16px"></div>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:16px">
+          <h3>访客来自哪些国家/地区</h3>
+          <div class="hint">独立站访客按 IP 归属统计；识别不出显示"未知"，仅首次查询并缓存。</div>
+          <div id="iCountries" style="margin-top:12px"></div>
+        </div>
+      </div>
+
+      <div class="page" id="page-install">
+        <h2>独立站接入向导</h2>
+        <div class="subtitle">左边配置、右边实时预览，满意了复制一行代码贴到网站即可。</div>
+        <div class="install-layout">
+
+          <div class="panel">
+            <h3>① 品牌外观</h3>
+            <div class="field">
+              <label>客服 LOGO（PNG/JPG/WEBP/GIF，≤512KB，建议正方形）</label>
+              <div class="logo-row">
+                <div class="logo-preview" id="logoPreview">💬</div>
+                <div style="flex:1">
+                  <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/gif" onchange="pickLogo(event)" style="font-size:12px">
+                  <button class="btn ghost sm" style="margin-top:8px" onclick="clearLogo()">移除 LOGO</button>
+                </div>
+              </div>
+            </div>
+            <div class="field"><label>客服名称</label><input id="cfgAgentName" placeholder="例如：小麒客服" oninput="syncPreview()"></div>
+            <div class="field"><label>副标题 / 在线状态</label><input id="cfgAgentTitle" placeholder="例如：通常几分钟内回复" oninput="syncPreview()"></div>
+            <div class="field"><label>主题色</label>
+              <div class="color-row">
+                <input type="color" id="cfgColor" value="#5b8cff" oninput="syncPreview()" style="width:52px;padding:3px;height:38px">
+                <div class="swatches" id="swatches"></div>
+              </div>
+            </div>
+            <div class="field"><label>挂件位置</label>
+              <div class="seg" id="segPos">
+                <button class="seg-btn active" data-pos="right" onclick="setPos('right')">右下角</button>
+                <button class="seg-btn" data-pos="left" onclick="setPos('left')">左下角</button>
+              </div>
+            </div>
+            <div class="field"><label>AI 身份标识</label>
+              <label class="hint" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                <input type="checkbox" id="cfgAiLabel" checked onchange="syncPreview()"> 欢迎语显示「AI 智能助手」
+              </label>
+              <div class="hint" style="margin-top:4px">默认开启，符合 AI 生成内容标识办法；关闭后请自行承担标识合规责任。</div>
+            </div>
+            <button class="btn full" onclick="saveBrand()">保存外观配置</button>
+          </div>
+
+          <div class="preview-col">
+            <div class="panel">
+              <h3>② 实时预览</h3>
+              <div class="preview-stage" id="previewStage">
+                <div class="pw" id="pw" style="right:16px">
+                  <div class="ph" id="ph">
+                    <div class="pa" id="pa">💬</div>
+                    <div style="flex:1;min-width:0"><b id="pn">在线客服</b><span id="pt">通常几分钟内回复</span></div>
+                    <span style="font-size:18px;opacity:.8">×</span>
+                  </div>
+                  <div class="pm" id="pm"><div class="m bot" id="pgreeting">您好！有什么可以帮您？</div></div>
+                  <div class="pi"><input placeholder="输入您的问题…" readonly><button id="pSend">发送</button></div>
+                </div>
+                <div class="pfab" id="pfab" style="right:16px">💬</div>
+              </div>
+              <div class="hint" style="margin:8px 0 0">预览为静态示意，保存并贴代码后即为真实可对话挂件。</div>
+            </div>
+
+            <div class="panel">
+              <h3>③ 一键接入</h3>
+              <div class="hint">把下面这行代码贴到网站 <code>&lt;/body&gt;</code> 结束标签前。任何建站平台只要能放自定义 HTML/JS 就能用。</div>
+              <div class="embed-code" id="installCode"></div>
+              <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+                <button class="btn" onclick="copyInstall()">复制代码</button>
+                <button class="btn ghost" onclick="testWidget()">新窗口预览效果</button>
+              </div>
+              <details style="margin-top:14px">
+                <summary style="cursor:pointer;color:var(--accent);font-size:13px">常见平台怎么贴？（Shopify / WordPress / Wix / 独立开发）</summary>
+                <div class="hint" style="margin-top:10px;line-height:1.9">
+                  <b>Shopify</b>：后台 → 在线商店 → 主题 → 编辑代码 → 找到 theme.liquid，粘贴到 <code>&lt;/body&gt;</code> 前。<br>
+                  <b>WordPress</b>：安装"Header and Footer Scripts"插件，在 Footer 里粘贴；或用主题的 footer.php。<br>
+                  <b>Wix</b>：设置 → 自定义代码 → 添加代码片段（Place in Body - end）。<br>
+                  <b>Shoplazza / Shopline / 有赞独立站</b>：后台搜索"自定义代码 / 跟踪代码"，粘贴到 Body 结束前。<br>
+                  <b>自己开发的站</b>：直接放进 HTML 模板的 <code>&lt;/body&gt;</code> 前。
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page" id="page-orders">
+        <h2>订单管理</h2>
+        <div class="subtitle">把订单喂进来，客服就能回答"我那单到哪了"——这是平台通用 AI 客服做不到的事。</div>
+        <div class="panel">
+          <div class="toolbar">
+            <input id="ordSearch" placeholder="搜索订单号/买家/手机号…" oninput="renderOrders()">
+            <button class="btn" onclick="openOrderModal()">+ 新增订单</button>
+            <button class="btn ghost" onclick="openOrderImport()">批量导入</button>
+            <span id="ordCount" style="color:var(--muted);font-size:13px;margin-left:auto"></span>
+          </div>
+          <div id="ordList" class="kb-list"></div>
+        </div>
+      </div>
+
+      <div class="page" id="page-knowledge">
+        <h2>知识库</h2>
+        <div class="subtitle">喂进去的资料，就是客服的回答依据。喂得越准，答得越稳。</div>
+        <div class="panel">
+          <div class="toolbar">
+            <input id="kbSearch" placeholder="搜索问题或答案…" oninput="renderKb()">
+            <button class="btn" onclick="openModal()">+ 新增条目</button>
+            <button class="btn ghost" onclick="openModal('import')">批量导入</button>
+          </div>
+          <div class="kb-list" id="kbList"></div>
+        </div>
+        <div class="panel" style="margin-top:16px;border-color:rgba(255,170,60,.35)">
+          <h3 style="color:#ffb44d">🎯 知识盲区 · 客服没答上来的问题</h3>
+          <div class="hint">这些是真实买家问过、但客服答不上来的问题。点「补进知识库」即可让客服下次会答——越用越聪明。</div>
+          <div id="gapList" class="kb-list" style="margin-top:12px"></div>
+        </div>
+      </div>
+
+      <div class="page" id="page-conversations">
+        <h2>会话记录</h2>
+        <div class="subtitle">所有访客咨询与客服答复，随时可查、可接管。</div>
+        <div class="conv-layout">
+          <div class="conv-list" id="convList"><div class="empty">暂无会话</div></div>
+          <div class="chat-box" id="chatBox"><div class="empty">选择左侧会话查看详情</div></div>
+        </div>
+      </div>
+
+      <div class="page" id="page-settings">
+        <h2>店铺设置</h2>
+        <div class="subtitle">调整话术与兜底策略，实时生效。</div>
+        <div class="panel" style="max-width:640px">
+          <div class="field"><label>店铺名称（展示给访客）</label><input id="setName"></div>
+          <div class="field"><label>欢迎语</label><textarea id="setGreeting"></textarea></div>
+          <div class="field"><label>兜底话术（答不上来 / 转人工时）</label><textarea id="setFallback"></textarea></div>
+          <div class="field"><label>连续多少次答不上来自动转人工</label><input id="setThreshold" type="number" min="1" max="10"></div>
+          <div class="field"><label>每个访客每分钟最多发几条消息</label><input id="setRate" type="number" min="3" max="200"></div>
+          <button class="btn" onclick="saveSettings()">保存设置</button>
+        </div>
+      </div>
+
+      <div class="page" id="page-seats">
+        <h2>客服号管理</h2>
+        <div class="subtitle" id="seatsSub">每个客服号可独立登录后台，共用本店的知识库与会话。</div>
+        <div class="panel">
+          <div class="toolbar">
+            <div class="hint" style="margin:0;flex:1" id="seatsQuota"></div>
+            <button class="btn" onclick="openSeatModal()">+ 新增客服号</button>
+          </div>
+          <div id="seatsList"></div>
+        </div>
+      </div>
+
+      <div class="page" id="page-platform">
+        <h2>平台管理</h2>
+        <div class="subtitle">给客户开号、定套餐、停用/启用。仅平台管理员可见。</div>
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+            <h3 style="margin:0">套餐档位</h3>
+            <button class="btn" onclick="openTenantModal()">+ 开店（新客户）</button>
+          </div>
+          <div class="quota-grid" id="planCards"></div>
+        </div>
+        <div class="panel">
+          <h3>全部店铺</h3>
+          <div id="tenantsList"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <h3 id="modalTitle">新增知识条目</h3>
+    <div class="tabs" id="modalTabs">
+      <div class="tab active" data-tab="single" onclick="switchTab('single')">单条添加</div>
+      <div class="tab" data-tab="import" onclick="switchTab('import')">批量导入</div>
+    </div>
+    <div class="tabpane active" id="tabpane-single">
+      <div class="field"><label>客户可能怎么问</label><input id="kbQ" placeholder="例如：怎么发货？"></div>
+      <div class="field"><label>客服怎么答</label><textarea id="kbA" placeholder="例如：付款后 48 小时内发出…"></textarea></div>
+      <div class="field"><label>分类（选填）</label><input id="kbC" placeholder="例如：物流"></div>
+      <div class="err" id="kbErr"></div>
+      <button class="btn full" onclick="saveKb()">保存条目</button>
+    </div>
+    <div class="tabpane" id="tabpane-import">
+      <div class="hint">每行一条，支持三种格式：<br>
+        <code>Q: 问题</code> 下一行 <code>A: 答案</code>（空行分隔）<br>
+        <code>问：问题</code> / <code>答：答案</code><br>
+        <code>问题 | 答案</code>
+      </div>
+      <textarea id="importText" style="min-height:220px" placeholder="Q: 怎么发货？&#10;A: 付款后48小时发出&#10;&#10;问：能退换吗&#10;答：支持7天无理由"></textarea>
+      <button class="btn full" style="margin-top:12px" onclick="doImport()">导入</button>
+    </div>
+    <button class="btn ghost sm" style="margin-top:16px" onclick="closeModal()">关闭</button>
+  </div>
+</div>
+
+<div class="modal" id="seatModal">
+  <div class="modal-card" style="width:420px">
+    <h3 id="seatModalTitle">新增客服号</h3>
+    <div class="field"><label>登录账号</label><input id="seatUser" placeholder="例如：xiaozhang"></div>
+    <div class="field"><label>登录密码</label><input id="seatPass" type="text" placeholder="至少 6 位"></div>
+    <div class="err" id="seatErr"></div>
+    <button class="btn full" onclick="saveSeat()">创建客服号</button>
+    <button class="btn ghost sm" style="margin-top:14px" onclick="closeModal2('seatModal')">关闭</button>
+  </div>
+</div>
+
+<div class="modal" id="tenantModal">
+  <div class="modal-card" style="width:480px">
+    <h3>开新店（新客户）</h3>
+    <div class="field"><label>店铺名称</label><input id="newShopName" placeholder="例如：张三的饰品店"></div>
+    <div class="field"><label>店铺标识（英文/数字，唯一）</label><input id="newShopSlug" placeholder="例如：zhangsan-store"></div>
+    <div class="field"><label>套餐</label><select id="newShopPlan"></select></div>
+    <div class="field"><label>管理员账号</label><input id="newShopUser" value="admin"></div>
+    <div class="field"><label>管理员密码</label><input id="newShopPass" type="text" value="admin123"></div>
+    <div class="err" id="tenantErr"></div>
+    <button class="btn full" onclick="saveTenant()">创建店铺</button>
+    <button class="btn ghost sm" style="margin-top:14px" onclick="closeModal2('tenantModal')">关闭</button>
+  </div>
+</div>
+
+<div class="modal" id="orderModal">
+  <div class="modal-card" style="width:520px">
+    <h3 id="orderModalTitle">新增订单</h3>
+    <div class="field"><label>订单号 *</label><input id="ordNo" placeholder="例如：SO20261213001"></div>
+    <div class="field"><label>买家标识（手机号/会员ID，用于自动认单）</label><input id="ordRef" placeholder="例如：13800138000"></div>
+    <div class="field"><label>买家称呼</label><input id="ordName" placeholder="例如：王女士"></div>
+    <div class="field"><label>商品摘要</label><input id="ordItems" placeholder="例如：脱模剂 5L × 2桶"></div>
+    <div class="field"><label>订单状态</label><input id="ordStatus" placeholder="例如：已发货 / 待发货 / 已签收"></div>
+    <div class="field"><label>金额</label><input id="ordAmount" placeholder="例如：286.00"></div>
+    <div class="field"><label>快递公司</label><input id="ordLogistics" placeholder="例如：圆通速递"></div>
+    <div class="field"><label>运单号</label><input id="ordTracking" placeholder="例如：YT8765432109"></div>
+    <div class="field"><label>下单时间</label><input id="ordPlaced" placeholder="例如：2026-12-13 10:24"></div>
+    <div class="field"><label>收货地址（AI 可帮买家修改）</label><input id="ordAddress" placeholder="例如：广东省惠州市博罗县XX路1号"></div>
+    <div class="field"><label>备注（选填）</label><input id="ordNote" placeholder="例如：客户要求加急"></div>
+    <div class="err" id="ordErr"></div>
+    <button class="btn full" onclick="saveOrder()">保存订单</button>
+    <button class="btn ghost sm" style="margin-top:14px" onclick="closeModal2('orderModal')">关闭</button>
+  </div>
+</div>
+
+<div class="modal" id="orderImportModal">
+  <div class="modal-card" style="width:520px">
+    <h3>批量导入订单</h3>
+    <div class="hint">粘贴 JSON 数组，每个对象至少含 <code>order_no</code>，其余字段选填：<br>
+      <code>[{"order_no":"SO001","customer_ref":"13800138000","status":"已发货","logistics":"圆通","tracking_no":"YT123"}]</code><br>
+      已存在的订单号会自动跳过。
+    </div>
+    <textarea id="ordImportText" style="min-height:220px" placeholder='[{"order_no":"SO20261215001","customer_ref":"13600136000","customer_name":"陈先生","items":"脱模剂 5L","status":"已发货","logistics":"圆通","tracking_no":"YT999"}]'></textarea>
+    <div class="err" id="ordImportErr"></div>
+    <button class="btn full" style="margin-top:12px" onclick="doOrderImport()">导入订单</button>
+    <button class="btn ghost sm" style="margin-top:14px" onclick="closeModal2('orderImportModal')">关闭</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let TOKEN = localStorage.getItem('cs_token') || '';
+let TENANT = null;
+let KBS = [];
+let CONVS = [];
+let CURRENT_CONV = null;
+const DRAFT = { logo_url: '', pos: 'right', show_ai_label: true };
+const PRESET_COLORS = ['#5b8cff', '#7c5cff', '#18b585', '#ff6b6b', '#ff9f43', '#2c3e50', '#e91e8c', '#00b4d8'];
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2200);
+}
+async function api(path, opts={}){
+  opts.headers = opts.headers || {};
+  if(TOKEN) opts.headers['Authorization'] = 'Bearer ' + TOKEN;
+  if(opts.body && typeof opts.body !== 'string'){
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(opts.body);
+  }
+  const r = await fetch(path, opts);
+  if(r.status === 401){ logout(); throw new Error('登录已过期'); }
+  const data = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(data.detail || '请求失败');
+  return data;
+}
+
+async function doLogin(){
+  const err = document.getElementById('loginErr');
+  err.textContent = '';
+  try{
+    const r = await api('/api/login', {method:'POST', body:{
+      username: document.getElementById('loginUser').value,
+      password: document.getElementById('loginPass').value,
+    }});
+    TOKEN = r.token; TENANT = r.tenant;
+    localStorage.setItem('cs_token', TOKEN);
+    document.getElementById('login').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('shopName').textContent = r.tenant.name;
+    await loadAll();
+  }catch(e){ err.textContent = e.message; }
+}
+function logout(){
+  TOKEN=''; TENANT=null; localStorage.removeItem('cs_token');
+  document.getElementById('app').style.display='none';
+  document.getElementById('login').style.display='flex';
+}
+async function loadAll(){
+  const [stats, me] = await Promise.all([api('/api/stats'), api('/api/me')]);
+  document.getElementById('sKb').textContent = stats.knowledge;
+  document.getElementById('sConv').textContent = stats.conversations;
+  document.getElementById('sToday').textContent = stats.today_conversations;
+  document.getElementById('sMsg').textContent = stats.messages;
+  TENANT = me;
+  const origin = location.origin;
+  const embed = '<script src="'+origin+'/widget.js" data-key="'+me.widget_key+'"><\/script>';
+  document.getElementById('installCode').textContent = embed;
+  document.getElementById('setName').value = me.name || '';
+  document.getElementById('setGreeting').value = me.greeting || '';
+  document.getElementById('setFallback').value = me.fallback || '';
+  document.getElementById('setThreshold').value = me.handoff_threshold;
+  document.getElementById('setRate').value = me.rate_limit_per_min;
+  // 品牌配置填入向导
+  document.getElementById('cfgAgentName').value = me.agent_name || '在线客服';
+  document.getElementById('cfgAgentTitle').value = me.agent_title || '通常几分钟内回复';
+  document.getElementById('cfgColor').value = me.theme_color || '#5b8cff';
+  DRAFT.logo_url = me.logo_url || '';
+  DRAFT.pos = me.widget_position || 'right';
+  DRAFT.show_ai_label = me.show_ai_label !== false;
+  const aiBox = document.getElementById('cfgAiLabel'); if(aiBox) aiBox.checked = DRAFT.show_ai_label;
+  renderSwatches(); syncPreview();
+  // 套餐与权限
+  document.getElementById('navPlatform').style.display = me.is_platform_admin ? 'block' : 'none';
+  renderQuota(me.quota);
+  if (me.is_platform_admin) await loadPlatform();
+  await Promise.all([loadKb(), loadConvs(), loadSeats(), loadOrders(), loadGaps(), loadInsights()]);
+}
+function go(page){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active', n.dataset.page===page));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active', p.id==='page-'+page));
+}
+
+async function loadKb(){
+  KBS = await api('/api/knowledge');
+  renderKb();
+}
+function renderKb(){
+  const q = document.getElementById('kbSearch').value.trim().toLowerCase();
+  const list = KBS.filter(i=>!q || (i.question+i.answer+i.category).toLowerCase().includes(q));
+  const el = document.getElementById('kbList');
+  if(!list.length){ el.innerHTML='<div class="empty">还没有知识条目，点右上角新增或批量导入</div>'; return; }
+  el.innerHTML = list.map(i=>`
+    <div class="kb-item ${i.enabled?'':'off'}">
+      <div class="kb-body">
+        <div class="kb-q"><span class="tag">${i.category}</span>${esc(i.question)}</div>
+        <div class="kb-a">${esc(i.answer)}</div>
+      </div>
+      <div class="kb-actions">
+        <button class="btn ghost sm" onclick="toggleKb(${i.id},${!i.enabled})">${i.enabled?'停用':'启用'}</button>
+        <button class="btn danger sm" onclick="delKb(${i.id})">删除</button>
+      </div>
+    </div>`).join('');
+}
+function esc(s){ return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function openModal(tab){
+  document.getElementById('modal').classList.add('show');
+  switchTab(tab||'single');
+}
+function closeModal(){ document.getElementById('modal').classList.remove('show'); }
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===tab));
+  document.querySelectorAll('.tabpane').forEach(p=>p.classList.toggle('active', p.id==='tabpane-'+tab));
+}
+async function saveKb(){
+  const err=document.getElementById('kbErr'); err.textContent='';
+  const q=document.getElementById('kbQ').value.trim(), a=document.getElementById('kbA').value.trim(), c=document.getElementById('kbC').value.trim();
+  if(!q||!a){ err.textContent='问题和答案都不能为空'; return; }
+  try{
+    await api('/api/knowledge',{method:'POST',body:{question:q,answer:a,category:c||'通用'}});
+    document.getElementById('kbQ').value=''; document.getElementById('kbA').value=''; document.getElementById('kbC').value='';
+    closeModal(); await loadKb(); toast('已保存');
+  }catch(e){ err.textContent=e.message; }
+}
+async function doImport(){
+  try{
+    const r=await api('/api/knowledge/import',{method:'POST',body:{text:document.getElementById('importText').value}});
+    document.getElementById('importText').value=''; closeModal(); await loadKb(); toast('导入 '+r.added+' 条');
+  }catch(e){ toast(e.message); }
+}
+async function toggleKb(id, enabled){ await api('/api/knowledge/'+id,{method:'PATCH',body:{enabled}}); await loadKb(); }
+async function delKb(id){ if(!confirm('确定删除这条知识？')) return; await api('/api/knowledge/'+id,{method:'DELETE'}); await loadKb(); toast('已删除'); }
+
+async function loadConvs(){
+  CONVS = await api('/api/conversations');
+  const el=document.getElementById('convList');
+  if(!CONVS.length){ el.innerHTML='<div class="empty">暂无会话</div>'; return; }
+  el.innerHTML = CONVS.map(c=>`
+    <div class="conv-row ${CURRENT_CONV===c.id?'active':''}" onclick="openConv(${c.id})">
+      <div class="who">访客 ${esc(c.visitor_id.slice(0,10))} <span class="status-pill ${c.status==='human'?'human':''}">${c.status==='human'?'人工':'AI'}</span></div>
+      <div class="last">${esc(c.last_message)}</div>
+      <div class="meta">${esc(c.channel)} · ${c.country?esc(c.country)+' · ':''}${c.client_ip?esc(c.client_ip)+' · ':''}${esc(c.updated_at.slice(5,16))}</div>
+    </div>`).join('');
+}
+async function openConv(id){
+  CURRENT_CONV=id; await loadConvs();
+  const msgs=await api('/api/conversations/'+id+'/messages');
+  const el=document.getElementById('chatBox');
+  el.innerHTML = msgs.length ? msgs.map(m=>`<div class="msg ${m.role}">${esc(m.content)}</div>`).join('')
+    : '<div class="empty">暂无消息</div>';
+  el.scrollTop = el.scrollHeight;
+}
+async function saveSettings(){
+  try{
+    await api('/api/settings',{method:'POST',body:{
+      name:document.getElementById('setName').value,
+      greeting:document.getElementById('setGreeting').value,
+      fallback:document.getElementById('setFallback').value,
+      handoff_threshold:parseInt(document.getElementById('setThreshold').value),
+      rate_limit_per_min:parseInt(document.getElementById('setRate').value),
+    }});
+    document.getElementById('shopName').textContent=document.getElementById('setName').value;
+    toast('设置已保存');
+  }catch(e){ toast(e.message); }
+}
+/* ---------- 独立站接入向导 ---------- */
+function renderSwatches(){
+  const cur = document.getElementById('cfgColor').value.toLowerCase();
+  document.getElementById('swatches').innerHTML = PRESET_COLORS.map(c=>
+    `<div class="swatch ${c.toLowerCase()===cur?'active':''}" style="background:${c}" onclick="setColor('${c}')"></div>`
+  ).join('');
+}
+function setColor(c){ document.getElementById('cfgColor').value=c; renderSwatches(); syncPreview(); }
+function setPos(pos){
+  DRAFT.pos=pos;
+  document.querySelectorAll('.seg-btn').forEach(b=>b.classList.toggle('active', b.dataset.pos===pos));
+  syncPreview();
+}
+function syncPreview(){
+  const name=document.getElementById('cfgAgentName').value||'在线客服';
+  const title=document.getElementById('cfgAgentTitle').value||'通常几分钟内回复';
+  const color=document.getElementById('cfgColor').value||'#5b8cff';
+  document.getElementById('pn').textContent=name;
+  document.getElementById('pt').textContent=title;
+  const aiBox=document.getElementById('cfgAiLabel');
+  const showLabel=aiBox ? aiBox.checked : true;
+  const greeting=document.getElementById('setGreeting').value||'您好！有什么可以帮您？';
+  document.getElementById('pgreeting').textContent=(showLabel?'【AI 智能助手】':'')+greeting;
+  const avatar=DRAFT.logo_url?`<img src="${DRAFT.logo_url}">`:'💬';
+  document.getElementById('pa').innerHTML=avatar;
+  document.getElementById('pfab').innerHTML=avatar;
+  document.getElementById('pfab').style.background=`linear-gradient(135deg,${color},${shade(color,-30)})`;
+  document.getElementById('ph').style.background=`linear-gradient(135deg,${color},${shade(color,-30)})`;
+  document.getElementById('pSend').style.background=color;
+  document.getElementById('logoPreview').innerHTML=DRAFT.logo_url?`<img src="${DRAFT.logo_url}">`:'💬';
+  const isLeft=DRAFT.pos==='left';
+  ['pw','pfab'].forEach(id=>{ const e=document.getElementById(id); e.style.left=isLeft?'16px':'auto'; e.style.right=isLeft?'auto':'16px'; });
+  document.getElementById('pw').style.flexDirection=isLeft?'column':'column';
+}
+function shade(hex,amt){
+  const n=parseInt(hex.slice(1),16);
+  const r=Math.max(0,Math.min(255,(n>>16)+amt)), g=Math.max(0,Math.min(255,((n>>8)&255)+amt)), b=Math.max(0,Math.min(255,(n&255)+amt));
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+function pickLogo(e){
+  const file=e.target.files[0]; if(!file) return;
+  if(file.size>512*1024){ toast('图片超过 512KB，请压缩'); return; }
+  const reader=new FileReader();
+  reader.onload=()=>{ DRAFT.logo_url=reader.result; syncPreview(); toast('LOGO 已载入，记得点保存'); };
+  reader.readAsDataURL(file);
+}
+function clearLogo(){ DRAFT.logo_url=''; document.getElementById('logoFile').value=''; syncPreview(); toast('已移除 LOGO，记得点保存'); }
+async function saveBrand(){
+  try{
+    await api('/api/settings',{method:'POST',body:{
+      logo_url:DRAFT.logo_url,
+      agent_name:document.getElementById('cfgAgentName').value,
+      agent_title:document.getElementById('cfgAgentTitle').value,
+      theme_color:document.getElementById('cfgColor').value,
+      widget_position:DRAFT.pos,
+      show_ai_label:document.getElementById('cfgAiLabel').checked,
+    }});
+    toast('外观已保存，线上挂件自动生效');
+  }catch(e){ toast(e.message); }
+}
+async function copyInstall(){
+  try{ await navigator.clipboard.writeText(document.getElementById('installCode').textContent); toast('接入代码已复制'); }
+  catch(e){ toast('复制失败，请手动选中'); }
+}
+function testWidget(){
+  const url=location.origin+'/widget-demo.html?key='+encodeURIComponent(TENANT.widget_key);
+  window.open(url,'_blank');
+}
+
+/* ---------- 套餐用量 ---------- */
+function quotaItem(label, used, limit, unit){
+  const unlimited = limit < 0;
+  const pct = unlimited ? 6 : Math.min(100, limit ? Math.round(used/limit*100) : 0);
+  const cls = pct >= 100 ? 'full' : pct >= 80 ? 'warn' : '';
+  return `<div class="quota-item">
+    <div class="qh"><b>${label}</b><span>${used} ${unlimited?'/ 不限':'/ '+limit+' '+unit}</span></div>
+    <div class="bar"><i class="${cls}" style="width:${pct}%"></i></div>
+  </div>`;
+}
+function renderQuota(q){
+  if(!q) return;
+  document.getElementById('planBadge').textContent = q.plan_name;
+  document.getElementById('planName').textContent = q.plan_name + ' · ' + (q.plan_price===0?'免费':'¥'+q.plan_price+'/月');
+  const st = document.getElementById('planStatus');
+  st.textContent = q.status === 'active' ? '' : '（已停用）';
+  st.style.color = 'var(--danger)';
+  document.getElementById('overviewSub').textContent =
+    `当前套餐：${q.plan_name} · 客服号 ${q.seats.used}${q.seats.limit<0?'':'/'+q.seats.limit} · 自动回复 ${q.knowledge.used}${q.knowledge.limit<0?'':'/'+q.knowledge.limit}`;
+  document.getElementById('quotaGrid').innerHTML =
+    quotaItem('客服号（坐席）', q.seats.used, q.seats.limit, '个') +
+    quotaItem('自动回复（知识条目）', q.knowledge.used, q.knowledge.limit, '条') +
+    quotaItem('本月会话', q.conversations.used, q.conversations.limit, '次');
+}
+/* ---------- 客服号 ---------- */
+let SEATS=[];
+async function loadSeats(){
+  SEATS = await api('/api/seats');
+  const q = TENANT && TENANT.quota;
+  document.getElementById('seatsQuota').textContent = q
+    ? `已用 ${q.seats.used} / ${q.seats.limit<0?'不限':q.seats.limit+' 个（'+q.plan_name+'）'}`
+    : '';
+  const el = document.getElementById('seatsList');
+  if(!SEATS.length){ el.innerHTML='<div class="empty">暂无客服号</div>'; return; }
+  el.innerHTML = SEATS.map(s=>`
+    <div class="seat-row">
+      <div class="seat-avatar">${esc(s.username.slice(0,1).toUpperCase())}</div>
+      <div class="smeta"><b>${esc(s.username)}</b><span>${s.role==='owner'?'店主（所有者）':'客服坐席'} · 创建于 ${esc(s.created_at.slice(0,10))}</span></div>
+      ${s.role==='owner' ? '<span class="pill">店主</span>' : `<button class="btn danger sm" onclick="delSeat(${s.id},'${esc(s.username)}')">删除</button>`}
+    </div>`).join('');
+}
+function openSeatModal(){ document.getElementById('seatErr').textContent=''; document.getElementById('seatModal').classList.add('show'); }
+function closeModal2(id){ document.getElementById(id).classList.remove('show'); }
+async function saveSeat(){
+  const err=document.getElementById('seatErr'); err.textContent='';
+  const u=document.getElementById('seatUser').value.trim(), p=document.getElementById('seatPass').value.trim();
+  if(!u||!p){ err.textContent='账号和密码都不能为空'; return; }
+  if(p.length<6){ err.textContent='密码至少 6 位'; return; }
+  try{
+    await api('/api/seats',{method:'POST',body:{username:u,password:p,role:'agent'}});
+    document.getElementById('seatUser').value=''; document.getElementById('seatPass').value='';
+    closeModal2('seatModal'); await loadSeats();
+    const me2 = await api('/api/me'); TENANT=me2; renderQuota(me2.quota);
+    toast('客服号已创建');
+  }catch(e){ err.textContent=e.message; }
+}
+async function delSeat(id, name){
+  if(!confirm('确定删除客服号「'+name+'」？该账号将无法登录。')) return;
+  try{
+    await api('/api/seats/'+id,{method:'DELETE'});
+    await loadSeats();
+    const me2 = await api('/api/me'); TENANT=me2; renderQuota(me2.quota);
+    toast('已删除');
+  }catch(e){ toast(e.message); }
+}
+/* ---------- 平台管理（超管） ---------- */
+let PLANS=[], TENANTS=[];
+async function loadPlatform(){
+  const [plans, tenants] = await Promise.all([api('/api/admin/plans'), api('/api/admin/tenants')]);
+  PLANS=plans; TENANTS=tenants;
+  document.getElementById('planCards').innerHTML = PLANS.map(p=>`
+    <div class="plan-card"><b>${esc(p.name)}</b>
+      <div class="price">${p.price===0?'免费':'¥'+p.price}</div>
+      <div class="pd">客服号 ${p.seats<0?'不限':p.seats+' 个'}<br>自动回复 ${p.kb<0?'不限':p.kb+' 条'}<br>会话 ${p.conv<0?'不限':p.conv+'/月'}</div>
+    </div>`).join('');
+  document.getElementById('newShopPlan').innerHTML = PLANS.map(p=>`<option value="${p.code}">${esc(p.name)}（${p.price===0?'免费':'¥'+p.price}）</option>`).join('');
+  renderTenants();
+}
+function renderTenants(){
+  const el=document.getElementById('tenantsList');
+  if(!TENANTS.length){ el.innerHTML='<div class="empty">还没有店铺</div>'; return; }
+  el.innerHTML = TENANTS.map(t=>`
+    <div class="tenant-row">
+      <div class="tname">${esc(t.name)}<span>${esc(t.slug)} · ${esc(t.created_at.slice(0,10))}</span></div>
+      <div><span class="pill">${esc(t.plan_name)}</span></div>
+      <div class="hint" style="margin:0">客服 ${t.seats.used}${t.seats.limit<0?'':'/'+t.seats.limit} · 知识 ${t.knowledge.used}${t.knowledge.limit<0?'':'/'+t.knowledge.limit}</div>
+      <div><span class="pill ${t.status==='active'?'ok':'off'}" id="st_${t.id}">${t.status==='active'?'正常':'已停用'}</span></div>
+      <div style="display:flex;gap:5px">
+        <select onchange="changePlan(${t.id},this.value)" style="width:auto;padding:5px 8px;font-size:12px">
+          ${PLANS.map(p=>`<option value="${p.code}" ${p.code===t.plan?'selected':''}>${esc(p.name)}</option>`).join('')}
+        </select>
+        <button class="btn ${t.status==='active'?'danger':''} sm" onclick="toggleTenantStatus(${t.id},'${t.status}')">${t.status==='active'?'停用':'启用'}</button>
+      </div>
+    </div>`).join('');
+}
+async function changePlan(id, plan){
+  try{ await api('/api/admin/tenants/'+id,{method:'PATCH',body:{plan}}); await loadPlatform(); toast('套餐已更改'); }
+  catch(e){ toast(e.message); await loadPlatform(); }
+}
+async function toggleTenantStatus(id, cur){
+  const next = cur==='active'?'suspended':'active';
+  if(!confirm(next==='suspended'?'确定停用该店铺？停用后其客服挂件将停止服务。':'确定恢复该店铺？')) return;
+  try{ await api('/api/admin/tenants/'+id,{method:'PATCH',body:{status:next}}); await loadPlatform(); toast(next==='active'?'已启用':'已停用'); }
+  catch(e){ toast(e.message); }
+}
+function openTenantModal(){ document.getElementById('tenantErr').textContent=''; document.getElementById('tenantModal').classList.add('show'); }
+async function saveTenant(){
+  const err=document.getElementById('tenantErr'); err.textContent='';
+  const body={
+    name:document.getElementById('newShopName').value.trim(),
+    slug:document.getElementById('newShopSlug').value.trim(),
+    plan:document.getElementById('newShopPlan').value,
+    admin_username:document.getElementById('newShopUser').value.trim(),
+    admin_password:document.getElementById('newShopPass').value.trim(),
+  };
+  if(!body.name||!body.slug){ err.textContent='店铺名和标识不能为空'; return; }
+  try{
+    const r=await api('/api/admin/tenants',{method:'POST',body});
+    closeModal2('tenantModal'); await loadPlatform();
+    toast('店铺已创建！挂件 Key：'+r.widget_key.slice(0,12)+'…');
+  }catch(e){ err.textContent=e.message; }
+}
+
+// ---------- 订单管理 ----------
+let ORDERS = [];
+let EDIT_ORDER_ID = null;
+async function loadOrders(){ ORDERS = await api('/api/orders'); renderOrders(); }
+function renderOrders(){
+  const q = (document.getElementById('ordSearch').value||'').trim().toLowerCase();
+  const list = ORDERS.filter(o=> !q || [o.order_no,o.customer_name,o.customer_ref,o.items,o.status].join(' ').toLowerCase().includes(q));
+  document.getElementById('ordCount').textContent = ORDERS.length + ' 条订单';
+  const box = document.getElementById('ordList');
+  if(!list.length){ box.innerHTML = '<div class="hint" style="padding:18px">暂无订单。新增或批量导入后，客服即可回答"我那单到哪了"。</div>'; return; }
+  box.innerHTML = list.map(o=>{
+    const statusCls = (o.status||'').includes('签收') ? 'ok' : ((o.status||'').includes('退款')?'warn':'');
+    return '<div class="kb-item" style="align-items:flex-start">'+
+      '<div style="flex:1;min-width:0">'+
+        '<div style="font-weight:600;margin-bottom:4px">'+esc(o.order_no)+' <span style="color:var(--muted);font-weight:400">· '+esc(o.customer_name||o.customer_ref||'访客')+'</span></div>'+
+        '<div style="color:var(--muted);font-size:13px;line-height:1.6">'+esc(o.items||'—')+'<br>'+
+          '状态：<b style="color:var(--accent)">'+esc(o.status||'未标注')+'</b>'+
+          (o.logistics?(' · '+esc(o.logistics)+' '+esc(o.tracking_no||'')):'')+
+          (o.amount?(' · ¥'+esc(o.amount)):'')+
+          (o.address?('<br>地址：'+esc(o.address)):'')+
+          (o.address_log?('<br><span style="color:var(--ok)">改址记录：'+esc(o.address_log.split('\n').slice(-1)[0])+'</span>'):'')+'</div>'+
+      '</div>'+
+      '<div style="display:flex;gap:6px;flex-shrink:0">'+
+        '<button class="btn ghost sm" onclick="editOrder('+o.id+')">编辑</button>'+
+        '<button class="btn ghost sm" onclick="delOrder('+o.id+')">删除</button>'+
+      '</div>'+
+    '</div>';
+  }).join('');
+}
+function openOrderModal(){
+  EDIT_ORDER_ID=null;
+  ['ordNo','ordRef','ordName','ordItems','ordStatus','ordAmount','ordLogistics','ordTracking','ordPlaced','ordAddress','ordNote'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('ordErr').textContent='';
+  document.getElementById('orderModalTitle').textContent='新增订单';
+  document.getElementById('orderModal').classList.add('show');
+}
+function editOrder(id){
+  const o = ORDERS.find(x=>x.id===id); if(!o) return;
+  EDIT_ORDER_ID=id;
+  const map={ordNo:'order_no',ordRef:'customer_ref',ordName:'customer_name',ordItems:'items',ordStatus:'status',ordAmount:'amount',ordLogistics:'logistics',ordTracking:'tracking_no',ordPlaced:'placed_at',ordAddress:'address',ordNote:'note'};
+  for(const el in map) document.getElementById(el).value = o[map[el]]||'';
+  document.getElementById('ordErr').textContent='';
+  document.getElementById('orderModalTitle').textContent='编辑订单 '+o.order_no;
+  document.getElementById('orderModal').classList.add('show');
+}
+async function saveOrder(){
+  const err=document.getElementById('ordErr'); err.textContent='';
+  const body={
+    order_no:document.getElementById('ordNo').value.trim(),
+    customer_ref:document.getElementById('ordRef').value.trim(),
+    customer_name:document.getElementById('ordName').value.trim(),
+    items:document.getElementById('ordItems').value.trim(),
+    status:document.getElementById('ordStatus').value.trim(),
+    amount:document.getElementById('ordAmount').value.trim(),
+    logistics:document.getElementById('ordLogistics').value.trim(),
+    tracking_no:document.getElementById('ordTracking').value.trim(),
+    placed_at:document.getElementById('ordPlaced').value.trim(),
+    address:document.getElementById('ordAddress').value.trim(),
+    note:document.getElementById('ordNote').value.trim(),
+  };
+  if(!body.order_no){ err.textContent='订单号不能为空'; return; }
+  try{
+    if(EDIT_ORDER_ID) await api('/api/orders/'+EDIT_ORDER_ID,{method:'PATCH',body});
+    else await api('/api/orders',{method:'POST',body});
+    closeModal2('orderModal'); await loadOrders(); toast(EDIT_ORDER_ID?'订单已更新':'订单已添加');
+  }catch(e){ err.textContent=e.message; }
+}
+async function delOrder(id){
+  if(!confirm('确定删除这条订单？')) return;
+  try{ await api('/api/orders/'+id,{method:'DELETE'}); await loadOrders(); toast('已删除'); }
+  catch(e){ toast('删除失败：'+e.message); }
+}
+function openOrderImport(){
+  document.getElementById('ordImportText').value='';
+  document.getElementById('ordImportErr').textContent='';
+  document.getElementById('orderImportModal').classList.add('show');
+}
+async function doOrderImport(){
+  const err=document.getElementById('ordImportErr'); err.textContent='';
+  let items;
+  try{ items=JSON.parse(document.getElementById('ordImportText').value); }
+  catch(e){ err.textContent='JSON 格式错误，请检查'; return; }
+  if(!Array.isArray(items)){ err.textContent='必须是 JSON 数组'; return; }
+  try{
+    const r=await api('/api/orders/batch',{method:'POST',body:{items}});
+    closeModal2('orderImportModal'); await loadOrders();
+    toast('导入成功 '+r.added+' 条，跳过 '+r.skipped+' 条');
+  }catch(e){ err.textContent=e.message; }
+}
+
+// ---------- 知识盲区 ----------
+let GAPS=[];
+async function loadGaps(){
+  GAPS = await api('/api/knowledge/gaps');
+  const box = document.getElementById('gapList');
+  if(!GAPS.length){ box.innerHTML='<div class="hint" style="padding:12px">👍 暂无盲区——买家问的都答上来了。等积累真实咨询后这里会显示答不上来的问题。</div>'; return; }
+  box.innerHTML = GAPS.map((g,i)=>
+    '<div class="kb-item" style="align-items:center">'+
+      '<div style="flex:1;min-width:0"><b>'+esc(g.question)+'</b>'+
+        '<div class="hint" style="margin:2px 0 0">被问到 '+g.count+' 次</div></div>'+
+      '<button class="btn sm" onclick="fillGap('+i+')">补进知识库</button>'+
+    '</div>').join('');
+}
+function fillGap(i){
+  const g=GAPS[i]; if(!g) return;
+  go('knowledge');
+  // 复用知识库新增弹窗：填入问题，答案留空让卖家写
+  openModal();
+  document.getElementById('kbQ').value = g.question;
+  document.getElementById('kbA').value = '';
+  document.getElementById('kbC').value = '盲区补充';
+  document.getElementById('kbA').focus();
+}
+
+// ---------- 数据看板 ----------
+async function loadInsights(){
+  const d = await api('/api/insights');
+  document.getElementById('iTotal').textContent = d.total_conversations;
+  document.getElementById('iResolved').textContent = d.ai_resolved;
+  document.getElementById('iRate').textContent = d.ai_resolve_rate+'%';
+  document.getElementById('iIntent').textContent = d.intent_conversations;
+  document.getElementById('iHandoff').textContent =
+    '共 '+d.total_conversations+' 次咨询，AI 独立解决 '+d.ai_resolved+' 次，转人工 '+d.human_handoffs+' 次（'+d.handoff_rate+'%）。意向咨询 '+d.intent_conversations+' 次。';
+  const tr = d.total_conversations || 1;
+  document.getElementById('iBarAi').style.width = (d.ai_resolved/tr*100)+'%';
+  document.getElementById('iBarHuman').style.width = (d.human_handoffs/tr*100)+'%';
+  const hot = document.getElementById('iHot');
+  hot.innerHTML = d.hot_questions.length
+    ? d.hot_questions.map((h,i)=>'<div class="kb-item" style="align-items:center"><span style="color:var(--muted);width:22px">'+(i+1)+'.</span><span style="flex:1">'+esc(h.q)+'</span><span class="tag">'+h.n+'次</span></div>').join('')
+    : '<div class="hint" style="padding:12px">暂无咨询数据。</div>';
+  const trend = document.getElementById('iTrend');
+  const max = Math.max(1, ...d.daily.map(x=>x.n));
+  trend.innerHTML = d.daily.length
+    ? d.daily.map(x=>'<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><span style="width:82px;color:var(--muted);font-size:12px">'+esc(x.day.slice(5))+'</span><div style="flex:1;background:var(--panel2);border-radius:5px;height:16px;overflow:hidden"><div style="width:'+(x.n/max*100)+'%;height:100%;background:linear-gradient(90deg,#5b8cff,#7aa2ff)"></div></div><span style="width:26px;text-align:right;font-size:12px">'+x.n+'</span></div>').join('')
+    : '<div class="hint">暂无趋势数据。</div>';
+  const cmax = Math.max(1, ...(d.countries||[]).map(x=>x.n));
+  const cs = document.getElementById('iCountries');
+  cs.innerHTML = (d.countries||[]).length
+    ? d.countries.map(x=>'<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><span style="width:82px;font-size:12px">'+esc(x.country)+'</span><div style="flex:1;background:var(--panel2);border-radius:5px;height:16px;overflow:hidden"><div style="width:'+(x.n/cmax*100)+'%;height:100%;background:linear-gradient(90deg,#2bb39a,#5b8cff)"></div></div><span style="width:26px;text-align:right;font-size:12px">'+x.n+'</span></div>').join('')
+    : '<div class="hint">暂无访客归属地数据。</div>';
+}
+
+if(TOKEN){
+  api('/api/me').then(()=>{
+    document.getElementById('login').style.display='none';
+    document.getElementById('app').style.display='block';
+    loadAll();
+  }).catch(()=>logout());
+}
+
+// 手机端「添加到主屏幕」后走离线外壳；/api/* 不缓存，保证数据实时
+if('serviceWorker' in navigator && location.protocol==='http:'){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
