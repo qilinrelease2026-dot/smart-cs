@@ -19,6 +19,10 @@
     VISITOR = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
     localStorage.setItem('cs_visitor_id', VISITOR);
   }
+  var CHANNEL = script.getAttribute('data-channel') || 'widget';
+  var lastPollId = 0;          // 已收到的最后一条人工消息 id
+  var pollTimer = null;        // 人工接管后的轮询句柄
+  var humanMode = false;
 
   var CFG = {
     name: '在线客服', greeting: '您好！有什么可以帮您？',
@@ -91,6 +95,8 @@
         'color:#fff;font-size:11px;font-weight:600;padding:5px 9px;border-radius:14px;cursor:pointer;',
         'white-space:nowrap;transition:.15s}',
       '#cs-human-tag:hover{background:#fff;color:var(--cs-color)}',
+      '#cs-msg .m.human{background:#fff8ec;border:1px solid #ffd89b;color:#6b4a12;border-bottom-left-radius:3px}',
+      '#cs-msg .m.human::before{content:"人工客服 · ";font-weight:700;color:#b87400}',
       '#cs-msg .sys{max-width:92%;align-self:center;text-align:center;background:rgba(91,140,255,.08);',
         'color:#5b6b85;font-size:11px;padding:7px 11px;border-radius:9px;margin-bottom:10px;',
         'border:1px dashed rgba(91,140,255,.3)}',
@@ -151,6 +157,31 @@
     send();
   };
 
+  // 人工接管后轮询真人回复：3 秒一次，只在面板打开时查，收到即显示
+  function startPolling() {
+    if (humanMode) return;
+    humanMode = true;
+    titleEl.textContent = '人工客服 · 在线';
+    function poll() {
+      if (!humanMode) return;
+      fetch(API + '/api/widget/poll?key=' + encodeURIComponent(KEY) +
+            '&visitor_id=' + encodeURIComponent(VISITOR) +
+            '&channel=' + encodeURIComponent(CHANNEL) +
+            '&since=' + lastPollId, { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d) return;
+          (d.messages || []).forEach(function (m) {
+            addMsg('human', m.content);
+            lastPollId = m.id;
+          });
+        })
+        .catch(function () { /* 轮询失败静默重试 */ });
+    }
+    poll();
+    pollTimer = setInterval(poll, 3000);
+  }
+
   function send() {
     var value = text.value.trim();
     if (!value) return;
@@ -160,19 +191,19 @@
     fetch(API + '/api/widget/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        key: KEY, message: value, visitor_id: VISITOR,
-        order_no: ORDER_NO, customer_ref: CUSTOMER_REF
+        body: JSON.stringify({
+          key: KEY, message: value, visitor_id: VISITOR, channel: CHANNEL,
+          order_no: ORDER_NO, customer_ref: CUSTOMER_REF
+        })
       })
-    })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
         if (!res.ok) { addMsg('bot', res.d.answer || '抱歉，服务暂时不可用，请稍后再试。'); return; }
         addMsg('bot', res.d.answer);
-        if (res.d.handoff) {
-          titleEl.textContent = '人工客服接入中…';
+        if (res.d.waiting_human || res.d.handoff) {
           var reason = res.d.reason || '正在为您转接';
           addMsg('sys', '已转人工 · 原因：' + reason + '（历史记录已同步，请稍候）');
+          startPolling();
         }
       })
       .catch(function () { addMsg('bot', '网络异常，请稍后再试。'); })

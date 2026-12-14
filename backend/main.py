@@ -16,7 +16,8 @@ import threading
 import time
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+import logging
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
@@ -26,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from db import (Conversation, Knowledge, Message, Order, PLANS, SessionLocal,
                 Tenant, User, init_db, verify_password, hash_password)
-from llm import answer, handoff_reason
+from llm import answer, handoff_reason, retrieve as kb_retrieve
 from geo import country_of
 from mobile import router as mobile_router
 
@@ -53,6 +54,7 @@ def _load_secret_key() -> str:
     return generated
 
 
+logger = logging.getLogger(__name__)
 SECRET_KEY = _load_secret_key()
 TOKEN_TTL = 7 * 24 * 3600
 
@@ -475,6 +477,42 @@ def insights(request: Request, db: Session = Depends(get_db)):
     }
 
 
+@app.get("/api/knowledge/health")
+def knowledge_health(request: Request, db: Session = Depends(get_db)):
+    """知识库体检：用每条知识自己的问题回测召回，找出答不准的条目。
+
+    纯本地召回测试，不调用大模型、不产生费用。返回命中率 + 需改进的问题清单。
+    """
+    t = current_tenant(request, db)
+    items = db.query(Knowledge).filter(Knowledge.tenant_id == t.id,
+                                       Knowledge.enabled == True).all()
+    if not items:
+        return {"total": 0, "hit": 0, "rate": 0, "weak": [], "duplicate_questions": []}
+    hit = 0
+    weak = []
+    for it in items:
+        top, _ = kb_retrieve(db, t.id, it.question, top_k=3)
+        ids = [x.id for x in top]
+        if it.id in ids:
+            hit += 1
+        else:
+            weak.append({"id": it.id, "question": it.question,
+                         "answer": it.answer[:80],
+                         "got": [x.question[:40] for x in top]})
+    # 重复问题检测（归一化后相同）
+    seen = {}
+    dups = []
+    for it in items:
+        key = re.sub(r"\s+", "", it.question).lower()
+        if key in seen:
+            dups.append({"question": it.question, "same_as": seen[key]})
+        else:
+            seen[key] = it.question
+    return {"total": len(items), "hit": hit,
+            "rate": round(hit * 100 / len(items)) if items else 0,
+            "weak": weak[:20], "duplicate_questions": dups[:20]}
+
+
 @app.get("/api/knowledge")
 def list_knowledge(request: Request, db: Session = Depends(get_db)):
     t = current_tenant(request, db)
@@ -548,6 +586,71 @@ def parse_kb_text(text: str):
     return items
 
 
+@app.post("/api/knowledge/upload")
+async def upload_knowledge_file(file: UploadFile = File(...)):
+    """上传 FAQ 文件，解析成问答行返回预览（不入库，等卖家确认）。
+
+    支持 .csv / .xlsx / .xls / .txt。自动识别问答列（表头含"问/问题/question/q"
+    与"答/答案/answer/a"），没有表头时取前两列。返回 rows 供前端勾选导入。
+    """
+    filename = (file.filename or "").lower()
+    ext = Path(filename).suffix
+    if ext not in (".csv", ".xlsx", ".xls", ".txt"):
+        raise HTTPException(400, "只支持 CSV / Excel / TXT 文件")
+    raw = await file.read()
+    if len(raw) > 2 * 1024 * 1024:
+        raise HTTPException(400, "文件不能超过 2MB")
+    rows = []
+    try:
+        if ext == ".csv":
+            import csv, io
+            text = raw.decode("utf-8-sig", errors="replace")
+            data = list(csv.reader(io.StringIO(text)))
+        elif ext in (".xlsx", ".xls"):
+            import io
+            from openpyxl import load_workbook
+            wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+            ws = wb.active
+            data = [[("" if c is None else str(c)) for c in row] for row in ws.iter_rows(values_only=True)]
+            wb.close()
+        else:  # txt —— 走已有的文本解析
+            text = raw.decode("utf-8-sig", errors="replace")
+            for it in parse_kb_text(text):
+                rows.append({"question": it["question"], "answer": it["answer"], "category": "导入"})
+            return {"rows": rows[:500], "total": len(rows), "format": "text"}
+    except Exception as exc:
+        logger.warning("解析FAQ文件失败：%s", type(exc).__name__)
+        raise HTTPException(400, "文件解析失败，请检查格式是否正确")
+
+    if not data:
+        return {"rows": [], "total": 0, "format": "table"}
+    header = [str(c).strip() for c in data[0]]
+    q_idx, a_idx = None, None
+    for i, h in enumerate(header):
+        hl = h.lower()
+        if q_idx is None and any(k in hl for k in ("问", "问题", "question", "^q$")):
+            q_idx = i
+        if a_idx is None and any(k in hl for k in ("答", "答案", "回答", "answer")):
+            a_idx = i
+    has_header = q_idx is not None and a_idx is not None
+    if not has_header:
+        q_idx, a_idx = 0, 1
+        start = 0
+    else:
+        start = 1
+    c_idx = next((i for i, h in enumerate(header) if "分类" in h or "类别" in h or "category" in h.lower()), None)
+    for line in data[start:]:
+        if len(line) <= max(q_idx, a_idx):
+            continue
+        q = str(line[q_idx] or "").strip()
+        a = str(line[a_idx] or "").strip()
+        if not q or not a:
+            continue
+        cat = str(line[c_idx] or "").strip() if c_idx is not None and len(line) > c_idx else "导入"
+        rows.append({"question": q[:200], "answer": a[:2000], "category": cat or "导入"})
+    return {"rows": rows[:500], "total": len(rows), "format": "table", "has_header": has_header}
+
+
 @app.post("/api/knowledge/import")
 def import_knowledge(body: dict, request: Request, db: Session = Depends(get_db)):
     t = current_tenant(request, db)
@@ -613,6 +716,79 @@ def get_messages(conv_id: int, request: Request, db: Session = Depends(get_db)):
         .order_by(Message.created_at.asc()).all()
     return [{"role": m.role, "content": m.content,
              "source_ids": m.source_ids, "created_at": str(m.created_at)} for m in msgs]
+
+
+@app.post("/api/conversations/{conv_id}/takeover")
+def takeover_conversation(conv_id: int, request: Request, db: Session = Depends(get_db)):
+    """坐席主动接管：该会话 AI 立即闭嘴，后续由真人回复。"""
+    t = current_tenant(request, db)
+    conv = db.query(Conversation).filter(Conversation.id == conv_id,
+                                         Conversation.tenant_id == t.id).first()
+    if not conv:
+        raise HTTPException(404, "会话不存在")
+    with _write_lock:
+        conv.status = "human"
+        db.add(Message(conversation_id=conv_id, role="sys",
+                       content="人工客服已接管，AI 不再自动回复。"))
+        db.commit()
+    return {"ok": True, "status": "human"}
+
+
+class AgentReplyIn(BaseModel):
+    content: str
+
+
+@app.post("/api/conversations/{conv_id}/reply")
+def agent_reply(conv_id: int, body: AgentReplyIn, request: Request,
+                db: Session = Depends(get_db)):
+    """坐席手动回复，消息以 role=human 落到会话，挂件轮询可见。"""
+    t = current_tenant(request, db)
+    content = (body.content or "").strip()
+    if not content:
+        raise HTTPException(400, "回复内容不能为空")
+    conv = db.query(Conversation).filter(Conversation.id == conv_id,
+                                         Conversation.tenant_id == t.id).first()
+    if not conv:
+        raise HTTPException(404, "会话不存在")
+    with _write_lock:
+        conv.status = "human"  # 坐席一旦回复，AI 永久闭嘴
+        msg = Message(conversation_id=conv_id, role="human", content=content[:2000])
+        db.add(msg)
+        db.commit()
+        db.refresh(msg)
+        msg_id = msg.id
+    return {"ok": True, "id": msg_id}
+
+
+@app.get("/api/widget/poll")
+def widget_poll(key: str, visitor_id: str, since: int = 0, channel: str = "widget",
+                db: Session = Depends(get_db)):
+    """挂件轮询人工回复：只返回 role=human 且 id>since 的新消息。
+
+    无需登录，但必须用 widget_key + visitor_id + channel 三元组定位，
+    跨租户/跨访客都取不到，避免越权读取他人会话。
+    """
+    t = db.query(Tenant).filter(Tenant.widget_key == key).first()
+    if not t:
+        raise HTTPException(404, "客服配置不存在")
+    conv = db.query(Conversation).filter(
+        Conversation.tenant_id == t.id,
+        Conversation.visitor_id == visitor_id,
+        Conversation.channel == channel,
+    ).order_by(Conversation.updated_at.desc()).first()
+    if not conv:
+        return {"messages": [], "last_id": since, "status": "bot"}
+    msgs = db.query(Message).filter(
+        Message.conversation_id == conv.id,
+        Message.role == "human",
+        Message.id > since,
+    ).order_by(Message.id.asc()).limit(50).all()
+    return {
+        "messages": [{"id": m.id, "content": m.content,
+                      "created_at": str(m.created_at)} for m in msgs],
+        "last_id": msgs[-1].id if msgs else since,
+        "status": conv.status or "bot",
+    }
 
 
 @app.post("/api/settings")
@@ -930,15 +1106,17 @@ def widget_chat(request: Request, body: WidgetChatIn, db: Session = Depends(get_
             db.add(conv)
             db.flush()
 
-        # 人工已接管的会话，AI 永久闭嘴：不再抢答，也不把状态改回 bot
+        # 人工已接管的会话，AI 永久闭嘴：不再抢答，也不把状态改回 bot。
+        # 访客后续消息照常记录，但用 sys 提示代替 AI 答复，避免每句都刷同一句兜底；
+        # 挂件收到 waiting_human 后启动轮询，真人回复走 /api/widget/poll。
         if conv.status == "human":
-            text = t.fallback or "已为您转接人工客服，人工同事会尽快回复您。"
+            text = "您的消息已收到，人工客服稍后回复您。"
             db.add(Message(conversation_id=conv.id, role="user",
                            content=body.message.strip()))
-            db.add(Message(conversation_id=conv.id, role="assistant", content=text))
+            db.add(Message(conversation_id=conv.id, role="sys", content="访客追问，等待人工回复"))
             db.commit()
             return {"answer": text, "handoff": True, "conversation_id": conv.id,
-                    "reason": "人工已接管"}
+                    "reason": "人工已接管", "waiting_human": True}
 
         conv_id = conv.id
         db.add(Message(conversation_id=conv_id, role="user",

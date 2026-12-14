@@ -101,6 +101,8 @@
   .msg{margin-bottom:12px;max-width:78%;padding:9px 13px;border-radius:12px;font-size:13px}
   .msg.user{background:var(--accent);color:#fff;margin-left:auto;border-bottom-right-radius:3px}
   .msg.assistant{background:var(--panel2);border:1px solid var(--line);border-bottom-left-radius:3px}
+  .msg.human{background:#fff5e4;border:1px solid #f5d9a0;color:#7a5410;border-bottom-left-radius:3px}
+  .msg.sys{background:transparent;color:var(--muted);font-size:12px;text-align:center;max-width:100%;padding:4px}
   .empty{color:var(--muted);text-align:center;padding:60px 0}
   .status-pill{font-size:11px;padding:2px 8px;border-radius:20px;background:rgba(46,204,143,.14);color:var(--ok)}
   .status-pill.human{background:rgba(255,182,72,.14);color:var(--warn)}
@@ -500,8 +502,10 @@
           <div class="toolbar">
             <input id="kbSearch" placeholder="搜索问题或答案…" oninput="renderKb()">
             <button class="btn" onclick="openModal()">+ 新增条目</button>
-            <button class="btn ghost" onclick="openModal('import')">批量导入</button>
+            <button class="btn ghost" onclick="openModal('import')">批量导入 · 粘贴/传文件</button>
+            <button class="btn ghost" onclick="runKbHealth()">🩺 一键体检</button>
           </div>
+          <div id="kbHealthResult" style="display:none"></div>
           <div class="kb-list" id="kbList"></div>
         </div>
         <div class="panel" style="margin-top:16px;border-color:rgba(255,170,60,.35)">
@@ -516,7 +520,19 @@
         <div class="subtitle">所有访客咨询与客服答复，随时可查、可接管。</div>
         <div class="conv-layout">
           <div class="conv-list" id="convList"><div class="empty">暂无会话</div></div>
-          <div class="chat-box" id="chatBox"><div class="empty">选择左侧会话查看详情</div></div>
+          <div>
+            <div class="chat-box" id="chatBox"><div class="empty">选择左侧会话查看详情</div></div>
+            <div id="agentReplyBox" style="display:none;margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+                <span class="status-pill human" id="agentStatus">人工已接管</span>
+                <span class="hint" style="margin:0;flex:1">你发的每条消息，访客挂件会立即收到；AI 不会再插嘴。</span>
+              </div>
+              <div style="display:flex;gap:8px">
+                <input id="agentReplyInput" placeholder="输入回复内容，回车发送…" onkeydown="if(event.key==='Enter')sendAgentReply()">
+                <button class="btn" onclick="sendAgentReply()">发送回复</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -570,7 +586,8 @@
     <h3 id="modalTitle">新增知识条目</h3>
     <div class="tabs" id="modalTabs">
       <div class="tab active" data-tab="single" onclick="switchTab('single')">单条添加</div>
-      <div class="tab" data-tab="import" onclick="switchTab('import')">批量导入</div>
+      <div class="tab" data-tab="import" onclick="switchTab('import')">粘贴文本</div>
+      <div class="tab" data-tab="file" onclick="switchTab('file')">📄 传文件（推荐）</div>
     </div>
     <div class="tabpane active" id="tabpane-single">
       <div class="field"><label>客户可能怎么问</label><input id="kbQ" placeholder="例如：怎么发货？"></div>
@@ -587,6 +604,18 @@
       </div>
       <textarea id="importText" style="min-height:220px" placeholder="Q: 怎么发货？&#10;A: 付款后48小时发出&#10;&#10;问：能退换吗&#10;答：支持7天无理由"></textarea>
       <button class="btn full" style="margin-top:12px" onclick="doImport()">导入</button>
+    </div>
+    <div class="tabpane" id="tabpane-file">
+      <div class="hint" style="font-size:13px;line-height:1.9">
+        <b style="color:var(--text)">最省事：直接传文件。</b> 把常见问题整理成表格上传，系统自动认出「问题 / 答案」两列。<br>
+        支持 <code>Excel(.xlsx)</code>、<code>CSV</code>、<code>TXT</code>，≤2MB。<br>
+        表格第一行写表头 <code>问题</code> 和 <code>答案</code>（或 question / answer），没有表头就默认取前两列。
+      </div>
+      <div style="border:2px dashed var(--line);border-radius:12px;padding:24px;text-align:center;margin:12px 0">
+        <input type="file" id="kbFile" accept=".csv,.xlsx,.xls,.txt" onchange="previewKbFile(event)" style="font-size:13px">
+        <div class="hint" style="margin-top:10px">选好文件会自动预览，确认没问题再入库</div>
+      </div>
+      <div id="kbFilePreview"></div>
     </div>
     <button class="btn ghost sm" style="margin-top:16px" onclick="closeModal()">关闭</button>
   </div>
@@ -788,6 +817,65 @@ async function doImport(){
     document.getElementById('importText').value=''; closeModal(); await loadKb(); toast('导入 '+r.added+' 条');
   }catch(e){ toast(e.message); }
 }
+let KB_PENDING=[];
+async function previewKbFile(event){
+  const file=event.target.files[0];
+  if(!file) return;
+  const box=document.getElementById('kbFilePreview');
+  box.innerHTML='<div class="hint">正在解析文件…</div>';
+  try{
+    const fd=new FormData(); fd.append('file',file);
+    const r=await fetch('/api/knowledge/upload',{method:'POST',headers:{'Authorization':'Bearer '+TOKEN},body:fd});
+    if(!r.ok) throw new Error((await r.json()).detail||'解析失败');
+    const d=await r.json();
+    KB_PENDING=d.rows||[];
+    if(!KB_PENDING.length){ box.innerHTML='<div class="hint" style="color:var(--danger)">没识别到问答内容。请检查文件里是否有问题和答案两列。</div>'; return; }
+    box.innerHTML=
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0;gap:10px;flex-wrap:wrap">'+
+        '<b style="color:var(--ok)">✓ 识别到 '+d.total+' 条问答'+(d.total>500?'（先预览前 500 条）':'')+'</b>'+
+        '<button class="btn sm" onclick="confirmKbImport()">确认全部导入</button>'+
+      '</div>'+
+      '<div style="max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:9px">'+
+        KB_PENDING.slice(0,5).map((x,i)=>'<div style="padding:9px 12px;border-bottom:1px solid var(--line);font-size:12px">'+
+          '<b>'+(i+1)+'. '+esc(x.question)+'</b><div class="hint" style="margin:3px 0 0">'+esc(x.answer.slice(0,80))+'</div></div>').join('')+
+      '</div>'+
+      (d.total>5?'<div class="hint" style="margin-top:6px">仅显示前 5 条，导入时会全部写入。</div>':'');
+  }catch(e){ box.innerHTML='<div class="hint" style="color:var(--danger)">'+esc(e.message)+'</div>'; }
+}
+async function runKbHealth(){
+  const box=document.getElementById('kbHealthResult');
+  box.style.display='block'; box.innerHTML='<div class="hint">正在用每条知识的问题回测召回，请稍候…</div>';
+  try{
+    const d=await api('/api/knowledge/health');
+    const good=d.rate>=80;
+    let html='<div style="background:'+(good?'var(--panel2)':'#fff5e4')+';border:1px solid var(--line);border-radius:11px;padding:14px 16px;margin-bottom:14px">'+
+      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'+
+        '<b style="font-size:15px">'+(good?'✅ 知识库状态不错':'⚠️ 知识库有提升空间')+'</b>'+
+        '<span class="hint" style="margin:0">回测命中 '+d.hit+'/'+d.total+' 条（'+d.rate+'%）</span>'+
+      '</div>'+
+      '<div class="hint" style="margin:8px 0 0">体检=用每条知识自己的问题，检查 AI 能不能召回它。命中率越高，说明资料越好找。不调用大模型、不花钱。</div>';
+    if(d.weak.length){
+      html+='<div style="margin-top:12px"><b style="font-size:13px">这些资料召回偏弱，建议改写问题或补充关键词：</b>'+
+        d.weak.slice(0,6).map(w=>'<div class="hint" style="margin:6px 0 0">· '+esc(w.question)+
+          '<span style="color:var(--muted)">（被召回：'+esc((w.got[0]||'无')+'')+'）</span></div>').join('')+'</div>';
+    }
+    if(d.duplicate_questions.length){
+      html+='<div class="hint" style="margin-top:10px;color:var(--warn)">发现 '+d.duplicate_questions.length+' 组重复问题，建议删掉重复的。</div>';
+    }
+    html+='</div>';
+    box.innerHTML=html;
+  }catch(e){ box.innerHTML='<div class="hint" style="color:var(--danger)">体检失败：'+esc(e.message)+'</div>'; }
+}
+async function confirmKbImport(){
+  if(!KB_PENDING.length) return;
+  try{
+    const n=KB_PENDING.length;
+    const r=await api('/api/knowledge/batch',{method:'POST',body:{items:KB_PENDING}});
+    KB_PENDING=[]; document.getElementById('kbFile').value='';
+    document.getElementById('kbFilePreview').innerHTML=''; closeModal();
+    await loadKb(); toast('已导入 '+(r.added||n)+' 条知识');
+  }catch(e){ toast(e.message); }
+}
 async function toggleKb(id, enabled){ await api('/api/knowledge/'+id,{method:'PATCH',body:{enabled}}); await loadKb(); }
 async function delKb(id){ if(!confirm('确定删除这条知识？')) return; await api('/api/knowledge/'+id,{method:'DELETE'}); await loadKb(); toast('已删除'); }
 
@@ -806,9 +894,45 @@ async function openConv(id){
   CURRENT_CONV=id; await loadConvs();
   const msgs=await api('/api/conversations/'+id+'/messages');
   const el=document.getElementById('chatBox');
-  el.innerHTML = msgs.length ? msgs.map(m=>`<div class="msg ${m.role}">${esc(m.content)}</div>`).join('')
-    : '<div class="empty">暂无消息</div>';
+  el.innerHTML = msgs.length ? msgs.map(m=>{
+    const who = m.role==='human' ? '🧑‍💼 人工：' : (m.role==='sys' ? '' : (m.role==='user'?'访客：':'AI：'));
+    return `<div class="msg ${m.role}">${who}${esc(m.content)}</div>`;
+  }).join('') : '<div class="empty">暂无消息</div>';
   el.scrollTop = el.scrollHeight;
+  // 显示人工回复框（接管按钮常驻，让坐席随时能介入）
+  const box=document.getElementById('agentReplyBox');
+  box.style.display='block';
+  const conv=CONVS.find(c=>c.id===id);
+  const isHuman=conv && conv.status==='human';
+  document.getElementById('agentStatus').textContent = isHuman?'人工已接管':'AI 接待中 · 你可直接回复接管';
+  // 接管按钮：AI 接待时显示，点了立即让 AI 闭嘴
+  let tbtn=document.getElementById('takeoverBtn');
+  if(!tbtn){
+    tbtn=document.createElement('button');
+    tbtn.id='takeoverBtn'; tbtn.className='btn ghost sm';
+    tbtn.style.marginLeft='8px'; tbtn.onclick=takeoverConv;
+    document.getElementById('agentReplyBox').querySelector('div').appendChild(tbtn);
+  }
+  tbtn.style.display=isHuman?'none':'inline-flex';
+  tbtn.textContent='接管会话（AI 闭嘴）';
+}
+async function takeoverConv(){
+  if(!CURRENT_CONV) return;
+  try{
+    await api('/api/conversations/'+CURRENT_CONV+'/takeover',{method:'POST'});
+    toast('已接管，AI 不再回复'); await openConv(CURRENT_CONV);
+  }catch(e){ toast(e.message); }
+}
+async function sendAgentReply(){
+  if(!CURRENT_CONV) return;
+  const input=document.getElementById('agentReplyInput');
+  const val=input.value.trim();
+  if(!val){ return; }
+  try{
+    await api('/api/conversations/'+CURRENT_CONV+'/reply',{method:'POST',body:{content:val}});
+    input.value=''; await openConv(CURRENT_CONV);
+    toast('已发给访客');
+  }catch(e){ toast(e.message); }
 }
 async function saveSettings(){
   try{
