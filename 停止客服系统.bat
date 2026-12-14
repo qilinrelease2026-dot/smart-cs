@@ -1,5 +1,4 @@
 @echo off
-chcp 65001 >nul
 setlocal enabledelayedexpansion
 set FOUND=0
 for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":8765" ^| findstr "LISTENING"') do (
@@ -7,8 +6,8 @@ for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":8765" ^| findstr "LISTENING
   if not errorlevel 1 set FOUND=1
 )
 if "!FOUND!"=="1" (
-  echo 智能客服已停止。
+  echo SmartCS stopped.
 ) else (
-  echo 没有发现正在运行的智能客服服务。
+  echo No running SmartCS service found.
 )
 timeout /t 2 >nul
