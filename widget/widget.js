@@ -199,8 +199,15 @@
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
         if (!res.ok) { addMsg('bot', res.d.answer || '抱歉，服务暂时不可用，请稍后再试。'); return; }
+        // 人工已接管的追问：不显示 bot 气泡（否则会闪一条带 AI 标识的话术），
+        // 只提示等待真人，并继续轮询人工回复。
+        if (res.d.waiting_human) {
+          addMsg('sys', '人工客服已收到，正在为您处理…');
+          startPolling();
+          return;
+        }
         addMsg('bot', res.d.answer);
-        if (res.d.waiting_human || res.d.handoff) {
+        if (res.d.handoff) {
           var reason = res.d.reason || '正在为您转接';
           addMsg('sys', '已转人工 · 原因：' + reason + '（历史记录已同步，请稍候）');
           startPolling();
