@@ -1,31 +1,32 @@
-# 智能客服 SaaS（开源版 v0.1）
+# SmartCS — Open-source AI Customer Service (v0.1)
 
-一套面向电商卖家的开源智能客服系统：独立站贴一段代码就能用，国内平台走官方开放 API 接入。把商品资料、话术、FAQ 喂进知识库，客服就能基于资料自动回答；答不上来或客户喊「转人工」，立刻切人工接管。
+> Language / 语言: **English** · [简体中文](README.zh-CN.md)
 
-**核心原则：合规。** 只响应客户主动发起的咨询，不主动群发、不模拟人工、不绕过平台风控——只做平台允许的自动化。
+An open-source AI customer-service system for e-commerce sellers. Paste one snippet into your standalone store and it just works; for marketplaces, connect through official open APIs. Feed your product info, policies and FAQs into the knowledge base, and the assistant answers from that data. When it can't answer — or the customer asks for a human — the conversation is handed off to a live agent immediately.
 
----
-
-## 关于作者 / 商务合作
-
-- **作者**：JAY MA
-- **联系邮箱**：majiaao@kylinmake.cn（定制开发、私有部署、平台官方授权对接，一般当天回复）
-- **源码仓库**：https://github.com/qilinrelease2026-dot/smart-cs
-
-开源免费使用；需要**付费定制、私有化部署、多平台官方接口对接、技术 support** 走上面的邮箱。
+**Core principle: compliance.** It only responds to conversations customers start. No mass messaging, no impersonating humans, no bypassing platform risk controls — only the automation platforms actually allow.
 
 ---
 
-## 一、跑起来
+## About the author / Business inquiries
 
-### 方式 A：Windows 一键安装（推荐给非技术用户）
+- **Author**: JAY MA
+- **Email**: majiaao@kylinmake.cn (custom development, private deployment, official platform integrations — usually answered the same day)
+- **Source**: https://github.com/qilinrelease2026-dot/smart-cs
 
-双击 `一键安装.bat` → 自动建环境、装依赖、建数据库、创建桌面快捷方式（SmartCS）。
-之后双击桌面 SmartCS 即可启动，双击 `停止客服系统.bat` 停止，`卸载.bat` 卸载（保留业务数据）。
+Free and open source. For **paid custom work, private deployment, multi-platform official API integrations, or technical support**, use the email above.
 
-### 方式 B：命令行
+---
 
-环境：Python 3.10+（实测 3.13）
+## 1. Get it running
+
+### Option A: One-click install on Windows (recommended for non-developers)
+
+Double-click `一键安装.bat` — it creates the environment, installs dependencies, initializes the database and adds a desktop shortcut (SmartCS). After that, double-click the desktop shortcut to start, `停止客服系统.bat` to stop, and `卸载.bat` to uninstall (business data is kept).
+
+### Option B: Command line
+
+Requirements: Python 3.10+ (tested on 3.13).
 
 ```bash
 cd smart-cs/backend
@@ -34,215 +35,217 @@ python -m venv .venv
 .venv/Scripts/python.exe -m uvicorn main:app --host 0.0.0.0 --port 8765
 ```
 
-打开 `http://localhost:8765/admin`，演示账号：
+Open `http://localhost:8765/admin`. Demo account:
 
-- 账号 `admin`，密码 `admin123`
+- Username `admin`, password `admin123`
 
-可选：设置 `ZHIPUAI_API_KEY` 环境变量启用大模型应答；不设则用轻量召回直接答，功能完整可用。
+Optional: set the `ZHIPUAI_API_KEY` environment variable to enable LLM answers; without it, lightweight knowledge retrieval is used — the product still works end to end.
 
-> 密钥安全：未设置 `CS_SECRET_KEY` 时，系统自动生成 64 位随机密钥并保存到 `backend/data/secret.key`（重启后仍有效），已不存在可伪造的默认密钥。生产环境建议显式设置 `CS_SECRET_KEY` 环境变量，且不要把 `data/secret.key` 提交到代码仓库。
+> Key safety: when `CS_SECRET_KEY` is not set, the system generates a random 64-character key and saves it to `backend/data/secret.key` (stable across restarts). There is no forgeable default key. In production, set `CS_SECRET_KEY` explicitly and never commit `data/secret.key`.
 
-### 手机端怎么打开（不套壳做 APK）
+### Opening it on a phone (PWA, no native app needed)
 
-手机端要打开的是**商家后台**（看数据/回消息/管订单），买家端本来就是挂件聊天、天然自适应。
+The phone opens the **merchant console** (view data, reply to messages, manage orders). The buyer side is the chat widget, already responsive.
 
-1. 服务已监听 `0.0.0.0:8765`，在电脑上打开 `http://localhost:8765/mobile`，页面显示二维码；
-2. 手机相机扫码 → 手机浏览器打开后台 → 浏览器菜单选「添加到主屏幕」，以后点图标就像 App 一样进入。
+1. The service listens on `0.0.0.0:8765`. On the computer, open `http://localhost:8765/mobile` — it shows a QR code.
+2. Scan it with the phone camera → the console opens in the phone browser → use "Add to Home Screen" to make it behave like an app.
 
-**手机离开这个 WiFi 还想用？两条路（客服下班只带手机的场景）：**
+**Need it to work away from the same WiFi? Two options (for agents who only carry a phone):**
 
-| 方案 | 做法 | 电脑能关吗 | 成本 |
+| Option | How | Can the PC be off? | Cost |
 |---|---|---|---|
-| A · Tailscale（免费，先试） | 双击 `setup-remote-access.bat`，电脑和手机都装 Tailscale 登同一账号；电脑开着即可异地连 | 否，电脑需开机联网 | 0 元 |
-| B · 云服务器（彻底） | 把系统部署到 24h 轻量服务器 + 域名 + HTTPS，按 `DEPLOY.md` 一步步做 | **是，电脑可关机** | 约 30–60 元/月 |
+| A · Tailscale (free, try first) | Run `setup-remote-access.bat`; install Tailscale on PC and phone, sign in to the same account. Works remotely while the PC stays on | No — PC must stay on | Free |
+| B · Cloud server (complete) | Deploy to a 24/7 VPS + domain + HTTPS, follow `DEPLOY.md` | **Yes — PC can be off** | ~$5–9/month |
 
-`/mobile` 页面会自动检测 Tailscale：装好并登录后刷新，直接出现异地二维码。
-后台「使用说明」页也有同样指引。
+`/mobile` auto-detects Tailscale: once installed and signed in, refresh and the remote-access QR code appears. The "How to use" page in the console has the same guide.
 
-后台和挂件都已做手机适配：窄屏单列布局、表格横向滚动、输入框 16px 防 iOS 缩放；挂件面板在手机上自动铺满屏宽。后台顶栏可一键切换**中 / EN / RU** 三语界面（选择自动记住），挂件欢迎语也随语言走。
+Both the console and the widget are mobile-friendly: single-column narrow layout, horizontally scrollable tables, 16px inputs to prevent iOS zoom; the widget panel goes full-width on phones. The console top bar switches between **中 / EN / RU** (remembered), and the widget greeting follows the selected language.
 
 ---
 
-## 二、已经做好的能力
+## 2. What's included
 
-| 模块 | 状态 | 说明 |
+| Module | Status | Notes |
 |---|---|---|
-| 多租户后台 | ✅ | 租户完全隔离，数据互不串 |
-| 知识库 | ✅ | 单条增 / 批量粘贴导入 / 启停 / 删除 / 搜索 |
-| 订单管理 | ✅ | 单条增 / JSON 批量导入 / 编辑 / 删除，租户隔离 |
-| 订单感知应答 | ✅ | 认出"我那单到哪了"，报真实状态/快递/单号；无 Key 也能结构化作答 |
-| 知识盲区发现 | ✅ | 自动汇总"客服没答上来"的问题，一键补进知识库，越用越聪明 |
-| 转化归因看板 | ✅ | AI 独立解决率/转人工率/意向咨询/高频问题/14天趋势 |
-| 拟人化应答 | ✅ | 真人口吻、适度寒暄、引导下一步，不照抄 FAQ、不冒充 AI |
-| AI 应答 | ✅ | 智谱 GLM + 知识召回 + 订单上下文，无 Key 自动降级 |
-| 转人工兜底 | ✅ | 关键词/投诉意向/风险场景/情绪激动/连续答不上来自动切人工，并回传原因 |
-| 合规标识开关 | ✅ | 默认明示「AI 智能助手」身份（符合标识办法），卖家可在后台一键关闭 |
-| AI 改收货地址 | ✅ | 买家验证身份后 AI 直接改订单地址：拒已发货、留审计痕迹、并发不丢记录 |
-| 访客 IP/国家洞察 | ✅ | 记录独立站访客 IP（识别 CDN 转发）、自动查归属国，看板显示国家分布 |
-| 频率限制 | ✅ | 按租户 + 访客限流，超限友好提示 |
-| 会话记录 | ✅ | 全量留痕，可查来源平台、命中知识 |
-| 店铺设置 | ✅ | 欢迎语、兜底话术、阈值、限流值实时生效 |
-| 独立站挂件 | ✅ | 自包含 `widget.js`，贴一行代码即用 |
-| 国内平台适配器 | 🟡 骨架 | `backend/adapters/base.py` 统一契约，文档齐全 |
-| 套餐与配额 | ✅ | 四档套餐，客服号/自动回复/会话按档限额，超限自动拦截 |
-| 平台开号 | ✅ | 超管一键开店、改套餐、停用/启用 |
-| 坐席管理 | ✅ | 每个店铺可开多个客服号独立登录，店主不占名额 |
+| Multi-tenant console | ✅ | Tenants fully isolated, no data crossover |
+| Knowledge base | ✅ | Add single entries / bulk paste / enable-disable / delete / search |
+| Order management | ✅ | Add single / JSON bulk import / edit / delete, tenant-isolated |
+| Order-aware answers | ✅ | Recognizes "where's my order", reports real status/courier/tracking; structured answers even with no API key |
+| Knowledge-gap discovery | ✅ | Auto-collects questions the bot couldn't answer, add them back in one click |
+| Conversion dashboard | ✅ | AI resolution rate / handoff rate / lead inquiries / top questions / 14-day trend |
+| Human-like replies | ✅ | Natural tone, light small talk, guides next steps, never pretends to be a human (while the widget clearly labels itself as AI, for compliance) |
+| AI answers | ✅ | Zhipu GLM + knowledge retrieval + order context; graceful downgrade without a key |
+| Human-handoff fallback | ✅ | Keywords / complaint intent / risk scenarios / **emotional intensity** / repeated failures trigger handoff, with the reason reported |
+| AI-identity label toggle | ✅ | Shows "AI Assistant" by default (complies with labeling rules); sellers can turn it off in the console |
+| AI address change | ✅ | After identity verification, the AI edits the order address: rejects already-shipped orders, keeps an audit trail, no lost writes under concurrency |
+| Visitor IP / country insight | ✅ | Records standalone-store visitor IPs (detects CDN forwarding), resolves the country, shows distribution on the dashboard |
+| Rate limiting | ✅ | Per-tenant + per-visitor limits, friendly message when exceeded |
+| Conversation log | ✅ | Full history, with source platform and hit knowledge entries |
+| Store settings | ✅ | Greeting, fallback text, thresholds, rate limits — all live-editable |
+| Standalone-site widget | ✅ | Self-contained `widget.js`, paste one line |
+| Marketplace adapters | 🟡 Skeleton | `backend/adapters/base.py` contract + integration docs |
+| Plans & quotas | ✅ | Four tiers; seat / auto-reply / conversation limits per tier, blocked automatically when exceeded |
+| Platform account provisioning | ✅ | Super admin creates stores, changes plans, enables/disables |
+| Seat management | ✅ | Each store can open multiple agent seats with independent logins; the owner doesn't occupy a seat |
 
 ---
 
-## 三、套餐与配额
+## 3. Plans & quotas
 
-### 内置套餐与实际配额（定义在 `backend/db.py` 的 `PLANS`，可自行调整）
+### Built-in plans and actual quotas (defined in `PLANS` in `backend/db.py`, editable)
 
-| 档位 | 客服号（不含店主） | 自动回复 | 会话 |
+| Tier | Seats (excl. owner) | Auto-replies | Conversations |
 |---|---|---|---|
-| 体验版 trial | 1 个 | 100 条 | 500 / 月 |
-| 标准版 standard | 3 个 | 2000 条 | 10000 / 月 |
-| 专业版 pro | 10 个 | 20000 条 | 不限 |
-| 私有部署 private | 不限 | 不限 | 不限 |
+| trial | 1 | 100 | 500 / month |
+| standard | 3 | 2,000 | 10,000 / month |
+| pro | 10 | 20,000 | unlimited |
+| private | unlimited | unlimited | unlimited |
 
-> 上表只列能力与配额，**不设价格**——如何定价由使用者自行决定，改 `PLANS` 即可。
+> The table lists capabilities and quotas only — **no prices**. Pricing is left to whoever deploys it; edit `PLANS` to change limits.
 
-**说明**
+**Notes**
 
-- 「客服号」指可独立登录后台的客服坐席；店主账号是店主，不占客服号名额。
-- 超限自动拦截：知识库写满时拒绝新增、坐席满时拒绝创建、月会话满时访客收到友好提示，均不会 500 崩溃。
-- 开号/改套餐/停用：用超管账号（默认 `admin`）登录 → 左侧「🏢 平台管理」。创建店铺后，把生成的挂件 Key 贴到独立站即可。
-- 改套餐立即生效：`PLANS` 里改数字后重启，或超管在后台手改单个店铺的限额。
-- 平台可开店铺总数：SQLite 单机实测建议 100 家以内；上规模换 PostgreSQL，配额逻辑不用动。
+- A "seat" is a support agent who can sign into the console independently; the store owner doesn't occupy a seat.
+- Over-limit is blocked gracefully: knowledge-base full → new entries rejected; seats full → new agents rejected; monthly conversations exhausted → visitors get a friendly message. No 500 errors.
+- Provisioning: sign in as super admin (default `admin`) → "🏢 Platform Management" in the sidebar. After creating a store, paste the generated widget key into the seller's site.
+- Plan changes apply immediately: edit the numbers in `PLANS` and restart, or let the super admin override a single store's limits in the console.
+- Recommended store count: under 100 per SQLite instance; move to PostgreSQL for larger scale — the quota logic doesn't change.
 
-### 多租户与白标扩展
+### Multi-tenancy & white-label
 
-当前每个租户 = 一个卖家账号（`Tenant` 表）。要做白标版本：
-1. 新建一个 `whitelabel` 表存客户域名、Logo、配色
-2. 挂件样式从租户配置读取，而非写死在 `widget.js`
-3. 登录页按域名识别租户，展示客户品牌
+Each tenant is one seller account (`Tenant` table). To build a white-label version:
+1. Add a `whitelabel` table for customer domain, logo and colors
+2. Read widget styles from tenant config instead of hard-coding them in `widget.js`
+3. Detect the tenant by domain on the login page and show that customer's branding
 
 ---
 
-## 三·四、和普通平台 AI 客服的本质区别
+## 3.4 How this differs from built-in marketplace AI assistants
 
-淘宝小蜜、拼多多机器人这类平台自带客服，只懂**平台通用规则**：发货时限、退款流程。买家一旦问"**我那一单**到哪了""能不能改我那个地址"，它们就答不上来或只会复读规则。本产品把客服从"答知识"升级成"**懂订单、会说人话的店铺客服**"：
+Marketplace bots (Taobao Xiaomi, Pinduoduo, etc.) only know **generic platform rules** — shipping windows, refund policies. When a buyer asks "**where is my order**" or "can I change my address", they can't answer, or just repeat generic rules. This product upgrades support from "answering knowledge" to "**a store assistant that knows orders and speaks like a human**":
 
-| 维度 | 平台通用 AI 客服 | 本产品 |
+| Dimension | Generic marketplace AI | This product |
 |---|---|---|
-| 订单进度 | 查不到卖家自己的订单，只会复读规则 | 喂入订单后，报出真实状态/快递/单号 |
-| 认人 | 不知道买家是谁 | 带 `customer_ref` 自动认出该买家最近一单 |
-| 语气 | 机械复读 FAQ | 真人口吻、寒暄、引导下一步，不冒充 AI（同时挂件明示 AI 身份合规） |
-| 无大模型 Key 时 | 多数直接停摆 | 订单/知识都能结构化作答，开箱即用 |
-| 品牌 | 平台统一形象 | LOGO/客服名/主题色/位置全可配，贴牌白标 |
+| Order progress | Can't see the seller's orders, only repeats rules | With orders loaded, reports real status, courier and tracking |
+| Recognition | Doesn't know who the buyer is | With `customer_ref`, identifies the buyer's most recent order |
+| Tone | Mechanical FAQ repetition | Natural tone, small talk, next-step guidance, no human impersonation (while the widget clearly labels itself as AI) |
+| Without an LLM key | Most stop working | Orders and knowledge still get structured answers — works out of the box |
+| Branding | Platform's own image | Logo / assistant name / theme color / position all configurable, white-label ready |
 
-**怎么把订单喂给客服（三种方式）**：
-1. 后台「📦 订单管理」单条新增；
-2. 同页「批量导入」粘贴 JSON 数组（至少含 `order_no`）；
-3. 买家在对话里直接发订单号或下单手机号，系统自动匹配该店订单。
+**Three ways to feed orders to the assistant**:
+1. Console → "📦 Order Management" → add one manually;
+2. Same page → "Bulk Import" → paste a JSON array (each needs at least `order_no`);
+3. The buyer types an order number or phone number in chat — the system matches it to that store's orders automatically.
 
-**独立站登录态认单**：把挂件代码加上 `data-customer-ref="买家手机号或会员ID"`（或 `data-order-no="订单号"`），登录买家打开页面后，客服直接认出他的单，无需买家报单号。
+**Recognizing logged-in buyers on a standalone store**: add `data-customer-ref="buyer phone or member ID"` (or `data-order-no="order number"`) to the widget snippet. When a logged-in buyer opens the page, the assistant knows their order without them typing a number.
 
-**宁可转人工，绝不乱编（这是信任底线，也是竞品最贵的功能）**：行业里 AI 客服翻车几乎都是"幻觉"——编个不存在的物流单号、随口报价。本产品写死两条铁律：① 买家问"我那一单"但系统里查不到，一律请他报订单号，绝不用通用发货规则冒充具体物流；② 买家问价格但知识库里没有明确报价，一律转人工，绝不吐出编造的数字。头部产品（Fin/淘天）花大价钱做幻觉控制，我们用规则在应答层就兜住了，且经双智能体交叉验证。
+**Never hand off a made-up answer (the trust bottom line, and the most expensive feature in competitors)**: almost every AI-support failure is hallucination — inventing a tracking number or quoting a price on the spot. This product hard-codes two rules: ① if a buyer asks about "my order" but it isn't in the system, ask for the order number — never fake it with generic shipping rules; ② if a buyer asks about price but the knowledge base has no explicit quote, hand off to a human — never invent a number. Leading products (Fin, Taotian) spend heavily on hallucination control; we block it at the answer layer with rules, and it passed dual-agent cross-validation.
 
 ---
 
-## 三·五、对标国家标准 GB/T 47746—2026
+## 3.5 Aligned with national standard GB/T 47746—2026
 
-2026-09-01 起实施的《顾客联络服务 人工与智能客户服务协同要求》是行业首个 AI 客服国标，监管与消费者都在关注。本产品已按国标几项硬要求落地：
+Effective 2026-09-01, 《顾客联络服务 人工与智能客户服务协同要求》 is the industry's first national standard for human-AI customer service coordination. Regulators and consumers are paying attention. This product implements several hard requirements:
 
-| 国标要求 | 本产品实现 |
+| Standard requirement | How this product implements it |
 |---|---|
-| 人工入口清晰醒目、不得层层隐藏 | 挂件头部常驻「转人工」按钮，一键直达 |
-| 明确要求 / 投诉意向 / 涉人身财产安全 / 情绪激动 / 低频复杂问题优先转人工 | `llm.py` 的 `handoff_reason()` 识别七类信号（含中英俄三语情绪词、大写怒吼、连续感叹号），命中即转并回传原因 |
-| 智能响应失败达阈值应自动转人工 | 连续 N 次答不上来自动转（阈值后台可调） |
-| 人机切换同步身份与历史记录、避免重复描述 | 会话留痕 + 切换时提示「历史记录已同步」 |
-| AI 生成内容应明示身份 | 欢迎语前缀「【AI 智能助手】」 |
-| 企业应对 AI 答复承担责任 | 知识库内作答、禁止编造承诺；无答案一律转人工，不硬编 |
+| Human entry point clear and prominent, never hidden | Always-on "Hand off to human" button in the widget header, one tap |
+| Explicit requests / complaint intent / risks to personal or property safety / low-frequency complex issues go to a human first | `handoff_reason()` in `llm.py` recognizes seven signal groups (including CN/EN/RU emotional phrases, all-caps shouting, repeated exclamation marks), hands off and reports the reason |
+| After a threshold of failed AI responses, hand off automatically | After N consecutive failures, hand off (threshold configurable in the console) |
+| Human-AI switch syncs identity and history, no repeating yourself | Conversation log kept; "history synced" prompt on switch |
+| AI-generated content must be labeled | Greeting prefixed with "【AI Assistant】" |
+| The enterprise is responsible for AI replies | Answers stay inside the knowledge base; no fabricated promises; no answer → hand off, never improvise |
 
 ---
 
-## 四、合规红线
+## 4. Compliance boundaries
 
-本项目在设计上遵守以下原则：
+By design, this project:
 
-1. **不提供**任何绕过平台风控、模拟人工操作、伪造设备信息的功能
-2. **不主动群发**，只在客户发起会话后回复
-3. **限流**：每个访客每分钟有上限，超限友好提示
-4. **人工兜底**：转人工关键词 / 连续答不上来立即停止 AI 应答
-5. **数据隔离**：租户数据严格隔离，客户信息不用于二次营销
-6. **平台接入**只用官方开放平台 API，凭据加密存储
+1. Provides **no** feature to bypass platform risk controls, simulate human actions, or forge device information
+2. Never mass-messages — only replies after a customer starts the conversation
+3. Rate-limits: each visitor has a per-minute cap, with a friendly message when exceeded
+4. Human fallback: handoff keywords / repeated failures stop AI replies immediately
+5. Data isolation: tenant data is strictly isolated; customer information is never used for secondary marketing
+6. Platform integrations use **only official open APIs**; credentials are stored encrypted
 
-详见 `backend/adapters/PLATFORMS.md`（各平台官方通道清单）。
-
----
-
-## 五、下一步该补的
-
-按优先级：
-
-1. **接 1–2 个平台跑通**：建议先做淘宝（量最大）和抖音（增长快），严格走官方开放平台授权流程
-2. **真人坐席实时接管**：转人工后真人在后台实时回复（目前是转人工提示 + 会话留痕）
-3. **更多能办事的动作**：退款、改地址已做，下一步是优惠补偿、催发货工单，均需官方 API 授权
-4. **知识库智能导入**：支持从 Excel / PDF / 商品详情页 URL 自动抽取问答
-5. **多实例部署**：进程内节流不跨进程，上量后换 Redis 令牌桶 + PostgreSQL
-6. **计费闭环**：套餐已做，支付接入和到期提醒待补
+See `backend/adapters/PLATFORMS.md` for the list of official channels.
 
 ---
 
-## 六、目录结构
+## 5. What's next
+
+By priority:
+
+1. **Get 1–2 platforms running end to end**: Taobao (largest volume) and Douyin (fast growth) recommended, strictly through official open-platform authorization
+2. **Live agent takeover**: real-time agent replies in the console after handoff (currently handoff prompt + conversation log)
+3. **More actions that get things done**: refunds and address changes are done; next are compensation coupons and shipping-expedite tickets, all requiring official API authorization
+4. **Smart knowledge import**: extract Q&A from Excel / PDF / product-detail URLs
+5. **Multi-instance deployment**: in-process throttling doesn't span processes; move rate-limit counters, conversation storage and throttle tokens to Redis/PostgreSQL at scale
+6. **Billing loop**: plans are in place; payment integration and expiry reminders pending
+
+---
+
+## 6. Directory structure
 
 ```
 smart-cs/
 ├── backend/
-│   ├── main.py              # API 入口（鉴权、知识库、会话、挂件接口）
-│   ├── db.py                # 多租户数据模型
-│   ├── llm.py               # 知识召回 + 智谱应答 + 防幻觉 + 限流
-│   ├── actions.py           # 能办事：改地址执行器（身份核验/状态校验/留痕）
-│   ├── geo.py               # 访客 IP 归属国查询（缓存 + 超时兜底）
-│   ├── mobile.py            # 手机扫码页、异地(Tailscale)检测、二维码、PWA 资源
-│   ├── adapters/            # 平台适配器（base 契约 + Ozon 骨架 + 官方接入指南）
+│   ├── main.py              # API entry (auth, knowledge base, conversations, settings, widget API)
+│   ├── db.py                # Multi-tenant models
+│   ├── llm.py               # Knowledge retrieval + Zhipu answers + anti-hallucination + rate limiting
+│   ├── actions.py           # Actions: address-change executor (identity check / status check / audit trail)
+│   ├── geo.py               # Visitor IP geolocation (cache + timeout fallback)
+│   ├── mobile.py            # QR page, remote (Tailscale) detection, PWA assets
+│   ├── adapters/            # Platform adapters (base contract + Ozon skeleton + official integration guide)
 │   ├── requirements.txt
-│   └── data/                # SQLite 数据 + 随机密钥（首次启动自动生成，勿提交）
-├── frontend/index.html      # 商家后台（单文件，亮色 UI，手机自适应 + PWA + 中/英/俄三语）
-├── widget/widget.js         # 独立站挂件（自包含，手机自适应，多语言欢迎语）
+│   └── data/                # SQLite data + random secret (generated on first run, never commit)
+├── frontend/index.html      # Merchant console (single file, light UI, mobile-ready + PWA + 中/EN/RU)
+├── widget/widget.js         # Standalone-site widget (self-contained, mobile-ready, multilingual greeting)
+├── hosting/                 # English hosting landing page + one-click Linux deploy script
+│   ├── index.html
+│   └── deploy.sh
 ├── 一键安装.bat / 启动客服系统.bat / 停止客服系统.bat / 卸载.bat
-├── setup-remote-access.bat  # 一键配置 Tailscale，手机异地访问（免费方案）
-├── DEPLOY.md                # 云服务器部署指南（手机随时可用，电脑可关机）
-├── backend/adapters/PLATFORMS.md  # 国内 + 海外平台官方接入说明
-├── .env.example             # 环境变量示例（含 Ozon 授权项）
-├── LICENSE                  # GNU AGPL-3.0（全文）
-├── CONTRIBUTING.md          # 贡献指南（开发环境/代码约定/自查清单）
-├── CODE_OF_CONDUCT.md       # 行为准则
-├── .github/                 # Issue 模板 / PR 模板 / 讨论入口
-└── README.md
+├── setup-remote-access.bat  # One-click Tailscale setup for remote phone access (free)
+├── DEPLOY.md                # Cloud deployment guide (phone anywhere, PC can be off)
+├── backend/adapters/PLATFORMS.md  # Domestic + overseas official platform channels
+├── .env.example             # Environment variable sample (incl. Ozon credentials)
+├── LICENSE                  # GNU AGPL-3.0 (full text)
+├── CONTRIBUTING.md          # Contribution guide
+├── CODE_OF_CONDUCT.md       # Code of conduct
+├── .github/                 # Issue templates / PR template / discussions entry
+└── README.md / README.zh-CN.md
 ```
 
-**技术栈**：FastAPI + SQLAlchemy + SQLite + 智谱 GLM，零重型依赖，单进程即可跑。
+**Stack**: FastAPI + SQLAlchemy + SQLite + Zhipu GLM, lightweight dependencies, runs in a single process.
 
-**并发处理**：SQLite 开启 WAL + busy_timeout，写操作进程内串行化 + 冲突重试，连接池 20+40。实测 30 线程 / 60 并发请求全部 200；大模型调用额外加了进程内节流（默认 0.25s 间隔，可用 `ZHIPU_MIN_INTERVAL` 调整）+ 429/5xx 退避抖动重试，避免撞免费档 QPS 后静默降级成模板答案。若要做大并发生产部署，建议把限流计数、会话存储和节流令牌桶迁到 Redis/PostgreSQL。
-
----
-
-## 七、开源许可
-
-**GNU Affero General Public License v3.0（AGPL-3.0）**，版权归 JAY MA，全文见 `LICENSE`。
-
-相比 MIT，AGPL 的核心约束：
-
-- 允许**免费使用、修改、私有部署、商用**；
-- 如果你**修改了源码并通过网络向用户提供服务**（比如自己改成 SaaS 对外运营），必须向用户提供你修改版的**完整源码**——这就是 AGPL 的"网络分发也算分发"条款（第 13 节），防止拿开源代码改一改就闭源卖服务；
-- 不提供任何担保，详见许可证全文。
-
-> 需要闭源商用的话，联系 majiaao@kylinmake.cn 谈**商业授权**（双许可模式下可绕开 AGPL 的开源义务）。
-
-只使用官方开放接口，不包含任何绕过平台风控、模拟人工、批量骚扰的能力。请遵守目标平台的服务条款与所在地法律（《人工智能生成合成内容标识办法》等）。
+**Concurrency**: SQLite WAL + busy_timeout, writes serialized in-process with conflict retries, connection pools 20+40. Tested at 30 threads / 60 concurrent requests, all 200. LLM calls have extra in-process throttling (default 0.25s interval, tune with `ZHIPU_MIN_INTERVAL`) + 429/5xx backoff with jitter, so free-tier QPS limits don't silently degrade answers into templates. For serious production scale, move rate-limit counters, conversation storage and throttle tokens to Redis/PostgreSQL.
 
 ---
 
-## 八、参与贡献
+## 7. License
 
-欢迎报 bug、提建议、直接改代码：
+**GNU Affero General Public License v3.0 (AGPL-3.0)**, copyright JAY MA. Full text in `LICENSE`.
 
-- 📖 **[贡献指南 CONTRIBUTING.md](CONTRIBUTING.md)** — 开发环境、代码约定、提交前自查清单
-- 🐛 **[报 Bug](.github/ISSUE_TEMPLATE/bug_report.md)** / 💡 **[提功能建议](.github/ISSUE_TEMPLATE/feature_request.md)** — 点仓库 Issues 页也有对应模板可选
-- 🤝 **[行为准则 CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** — 友好、包容、互相尊重
-- 📧 一对一定制 / 私有部署 / 商业授权：**majiaao@kylinmake.cn**
+Compared with MIT, the key AGPL constraints:
 
-开源不易，哪怕只是点个 ⭐ Star、或提一条你真实遇到的 bug，都是很大的帮助。
+- **Free to use, modify, deploy privately, and use commercially**
+- If you **modify the source and provide it to users over a network** (e.g. run a modified SaaS), you must make your modified version's **complete source** available to those users — AGPL's "network use counts as distribution" clause (section 13), preventing a take-and-close approach
+- No warranty — see the license text
+
+> Need closed-source commercial use? Contact majiaao@kylinmake.cn about a **commercial license** (dual-licensing can avoid the AGPL source-disclosure obligation).
+
+Only official open interfaces are used. No capability to bypass platform risk controls, simulate human actions, or mass-harass. Please comply with the target platforms' terms and local law (including AI-generated content labeling rules).
+
+---
+
+## 8. Contributing
+
+Bug reports, suggestions and patches are welcome:
+
+- 📖 **[CONTRIBUTING.md](CONTRIBUTING.md)** — dev setup, conventions, pre-commit checklist
+- 🐛 **[Report a bug](.github/ISSUE_TEMPLATE/bug_report.md)** / 💡 **[Suggest a feature](.github/ISSUE_TEMPLATE/feature_request.md)** — or use the matching template on the repo's Issues page
+- 🤝 **[Code of Conduct](CODE_OF_CONDUCT.md)** — friendly, inclusive, respectful
+- 📧 Custom work / private deployment / commercial licensing: **majiaao@kylinmake.cn**
+
+Open source is hard work. Even a ⭐ star or one real bug report helps a lot.
