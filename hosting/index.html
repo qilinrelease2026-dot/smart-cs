@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#3f6fe8">
+<meta name="description" content="SmartCS — 24/7 multilingual AI customer support for Ozon and Shopify sellers. Answers in English and Russian, knows every order, compliant by design.">
+<meta property="og:title" content="SmartCS — 24/7 AI support for e-commerce sellers">
+<meta property="og:description" content="Feed your product info once. Reply to buyers instantly in English & Russian. Compliant by design.">
+<meta property="og:type" content="website">
+<title>SmartCS — 24/7 AI Customer Support for E-commerce Sellers</title>
+<style>
+  :root{
+    --accent:#3f6fe8; --accent2:#6d4fd8; --ink:#141b2b; --muted:#63708a;
+    --line:#e6eaf2; --bg:#ffffff; --soft:#f5f7fc; --ok:#0f9d6e;
+    --shadow:0 20px 60px rgba(28,52,110,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+  .grad{background:linear-gradient(100deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(100deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:11px;padding:14px 24px;font-weight:700;font-size:15px;box-shadow:0 10px 26px rgba(63,111,232,.28);transition:transform .15s,box-shadow .15s;cursor:pointer}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 14px 32px rgba(63,111,232,.38)}
+  .btn.light{background:#fff;color:var(--accent);box-shadow:none;border:1px solid var(--line)}
+  .btn.sm{padding:10px 18px;font-size:14px}
+
+  /* header */
+  header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+  .nav{display:flex;align-items:center;height:68px;gap:28px}
+  .logo{font-weight:900;font-size:21px;letter-spacing:-.5px;display:flex;align-items:center;gap:9px}
+  .logo .dot{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));position:relative;box-shadow:0 6px 16px rgba(63,111,232,.35)}
+  .logo .dot:after{content:"";position:absolute;left:7px;top:8px;width:12px;height:8px;border:2px solid #fff;border-radius:3px;border-bottom-color:transparent}
+  .nav .links{display:flex;gap:26px;margin-left:auto;font-size:14px;color:var(--muted);font-weight:600}
+  .nav .links a:hover{color:var(--accent)}
+
+  /* hero */
+  .hero{background:radial-gradient(circle at 15% 10%,#e9efff 0%,transparent 45%),radial-gradient(circle at 90% 30%,#f0ebff 0%,transparent 40%);padding:76px 0 60px;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;background:rgba(63,111,232,.09);color:var(--accent);border:1px solid rgba(63,111,232,.18);padding:7px 14px;border-radius:30px;font-size:13px;font-weight:700;margin-bottom:22px}
+  .badge .pulse{width:8px;height:8px;background:var(--ok);border-radius:50%;box-shadow:0 0 0 4px rgba(15,157,110,.15)}
+  h1{font-size:clamp(38px,5vw,58px);line-height:1.1;letter-spacing:-1.6px;font-weight:900;margin-bottom:20px}
+  .hero p.lead{font-size:19px;color:var(--muted);max-width:560px;margin-bottom:30px}
+  .cta-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .trust{display:flex;gap:22px;margin-top:26px;flex-wrap:wrap;font-size:13px;color:var(--muted);font-weight:600}
+  .trust span{display:flex;align-items:center;gap:7px}
+  .trust svg{flex:none}
+
+  /* chat mock */
+  .chat{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden;transform:rotate(1deg)}
+  .chat-hd{padding:16px 18px;background:linear-gradient(100deg,var(--accent),var(--accent2));color:#fff;display:flex;align-items:center;gap:10px;font-weight:700}
+  .chat-hd .av{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:17px}
+  .chat-hd .st{font-size:11px;opacity:.85;font-weight:500;display:block}
+  .chat-body{padding:20px;display:flex;flex-direction:column;gap:14px;background:#fbfcff}
+  .msg{max-width:82%;padding:11px 14px;border-radius:14px;font-size:14px;line-height:1.5}
+  .msg.in{background:#eef1f8;align-self:flex-start;border-bottom-left-radius:4px}
+  .msg.out{background:linear-gradient(100deg,var(--accent),var(--accent2));color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+  .msg .tag{display:block;font-size:10px;opacity:.8;margin-bottom:4px;text-transform:uppercase;letter-spacing:.6px}
+  .msg.sys{align-self:center;background:#fff6e8;color:#97610a;border:1px solid #f4dfb8;font-size:12px;border-radius:20px;padding:7px 14px}
+  .chat-in{margin:14px;border:1px solid var(--line);border-radius:10px;padding:11px 14px;color:#aab3c5;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+
+  /* sections */
+  section{padding:78px 0}
+  .sec-head{text-align:center;max-width:640px;margin:0 auto 48px}
+  .sec-head .kicker{color:var(--accent);font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:1.4px;margin-bottom:12px}
+  .sec-head h2{font-size:clamp(30px,4vw,42px);letter-spacing:-1px;font-weight:900;margin-bottom:14px}
+  .sec-head p{color:var(--muted);font-size:17px}
+
+  /* problems */
+  .soft{background:var(--soft)}
+  .prob-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;max-width:880px;margin:0 auto}
+  .prob{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;display:flex;gap:14px;align-items:flex-start}
+  .prob .x{width:30px;height:30px;flex:none;border-radius:9px;background:#ffeef0;display:grid;place-items:center;color:#d9455a;font-weight:900}
+  .prob p{color:var(--muted);font-size:15px}
+
+  /* features */
+  .feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .feat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px;transition:transform .15s,box-shadow .15s}
+  .feat:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+  .feat .ic{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,rgba(63,111,232,.14),rgba(109,79,216,.14));display:grid;place-items:center;margin-bottom:16px;color:var(--accent)}
+  .feat h3{font-size:17px;margin-bottom:8px}
+  .feat p{color:var(--muted);font-size:14px}
+
+  /* steps */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;counter-reset:s}
+  .step{counter-increment:s;position:relative;padding-top:56px}
+  .step:before{content:counter(s);position:absolute;top:0;left:0;width:42px;height:42px;border-radius:12px;background:linear-gradient(100deg,var(--accent),var(--accent2));color:#fff;font-weight:900;font-size:18px;display:grid;place-items:center;box-shadow:0 8px 20px rgba(63,111,232,.28)}
+  .step h3{font-size:18px;margin-bottom:8px}
+  .step p{color:var(--muted);font-size:15px}
+
+  /* pricing */
+  .price-wrap{display:grid;grid-template-columns:1fr;max-width:560px;margin:0 auto}
+  .price{background:#fff;border:2px solid transparent;border-radius:20px;box-shadow:var(--shadow);overflow:hidden;position:relative}
+  .price .top{background:linear-gradient(100deg,var(--accent),var(--accent2));color:#fff;padding:22px 30px;text-align:center}
+  .price .top .ribbon{font-size:13px;font-weight:700;opacity:.9;text-transform:uppercase;letter-spacing:1px}
+  .price .amount{font-size:48px;font-weight:900;letter-spacing:-2px;margin:6px 0 2px}
+  .price .amount small{font-size:17px;font-weight:600;opacity:.85}
+  .price .body{padding:28px 34px}
+  .price .row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px dashed var(--line);font-size:15px}
+  .price .row:last-of-type{border-bottom:none}
+  .price .row .v{font-weight:700}
+  .price .incl{margin:20px 0 24px;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;font-size:14px}
+  .price .incl div{display:flex;gap:8px;align-items:flex-start;color:var(--muted)}
+  .price .incl svg{flex:none;color:var(--ok);margin-top:3px}
+  .price .note{text-align:center;color:var(--muted);font-size:12px;margin-top:14px}
+
+  /* compliance */
+  .compliance{background:#0f1830;color:#fff}
+  .compliance .sec-head h2,.compliance .sec-head p{color:#fff}
+  .compliance .sec-head p{opacity:.72}
+  .comp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+  .comp{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:22px}
+  .comp h4{font-size:15px;margin-bottom:8px;color:#8fb4ff}
+  .comp p{font-size:13px;opacity:.78}
+
+  /* faq */
+  .faq{max-width:760px;margin:0 auto}
+  .qa{border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden;background:#fff}
+  .qa q{padding:18px 20px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px;cursor:pointer;list-style:none}
+  .qa q::-webkit-details-marker{display:none}
+  .qa q:after{content:"+";font-size:22px;color:var(--accent);font-weight:400;transition:transform .2s}
+  .qa[open] q:after{transform:rotate(45deg)}
+  .qa .a{padding:0 20px 18px;color:var(--muted);font-size:14px}
+
+  /* final cta */
+  .final{background:radial-gradient(circle at 50% 0%,#e9efff 0%,#f7f9ff 60%);text-align:center;padding:84px 0}
+  .final h2{font-size:clamp(32px,4vw,44px);letter-spacing:-1px;font-weight:900;margin-bottom:14px}
+  .final p{color:var(--muted);font-size:18px;margin-bottom:28px}
+
+  footer{border-top:1px solid var(--line);padding:28px 0;color:var(--muted);font-size:13px}
+  .foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  .foot a{color:var(--accent);font-weight:600}
+
+  @media(max-width:900px){
+    .hero-grid{grid-template-columns:1fr;gap:36px}
+    .feat-grid,.steps{grid-template-columns:1fr}
+    .prob-grid{grid-template-columns:1fr}
+    .comp-grid{grid-template-columns:1fr 1fr}
+    .nav .links{display:none}
+  }
+  @media(max-width:520px){
+    .comp-grid{grid-template-columns:1fr}
+    .price .incl{grid-template-columns:1fr}
+    section{padding:56px 0}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="#top"><span class="dot"></span>SmartCS</a>
+    <nav class="links">
+      <a href="#problems">Why sellers switch</a>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a href="mailto:majiaao@kylinmake.cn?subject=SmartCS%20Setup%20Request" class="btn sm">Get started</a>
+  </div>
+</header>
+
+<main id="top">
+  <!-- HERO -->
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="badge"><span class="pulse"></span> AI support built for Ozon &amp; Shopify sellers</span>
+        <h1>Every buyer, answered.<br><span class="grad">In their language, 24/7.</span></h1>
+        <p class="lead">Feed your product info once. SmartCS replies to customer questions instantly in <strong>English &amp; Russian</strong> — and actually knows their order. No more lost sales at 3 a.m.</p>
+        <div class="cta-row">
+          <a href="mailto:majiaao@kylinmake.cn?subject=SmartCS%20Setup%20Request" class="btn">Get started — $99 setup</a>
+          <a href="#how" class="btn light">See how it works</a>
+        </div>
+        <div class="trust">
+          <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f9d6e" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg> Live within 24 hours</span>
+          <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f9d6e" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg> No setup fees beyond $99</span>
+          <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f9d6e" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg> Cancel anytime</span>
+        </div>
+      </div>
+
+      <div class="chat" aria-label="Example conversation">
+        <div class="chat-hd">
+          <div class="av">✦</div>
+          <div>Store Support <span class="st">AI assistant · online 24/7</span></div>
+        </div>
+        <div class="chat-body">
+          <div class="msg in"><span class="tag">Buyer</span>Где мой заказ? (Where is my order?)</div>
+          <div class="msg out"><span class="tag">SmartCS · Russian</span>Ваш заказ № 2841 передан в доставку — трек-номер UB112... Прибудет завтра.</div>
+          <div class="msg in"><span class="tag">Buyer</span>Можно изменить адрес? (Can I change the address?)</div>
+          <div class="msg out"><span class="tag">SmartCS · Russian</span>Конечно. Подтвердите, пожалуйста, имя и последние 4 цифры телефона — и я обновлю адрес.</div>
+          <div class="msg sys">Human handoff available · reason: delivery complaint</div>
+        </div>
+        <div class="chat-in"><span>Type your message…</span><span style="color:var(--accent);font-weight:800">➤</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROBLEMS -->
+  <section id="problems" class="soft">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="kicker">The problem</div>
+        <h2>Every unanswered question<br>costs you a sale.</h2>
+        <p>Most small sellers lose buyers not because of the product — but because nobody replied in time.</p>
+      </div>
+      <div class="prob-grid">
+        <div class="prob"><div class="x">×</div><p>Shipping times, sizes, order status — the same questions all day, every day.</p></div>
+        <div class="prob"><div class="x">×</div><p>You can't reply at 3 a.m., and you can't reply in a language you don't speak.</p></div>
+        <div class="prob"><div class="x">×</div><p>Hiring bilingual support is expensive, slow, and hard to scale.</p></div>
+        <div class="prob"><div class="x">×</div><p>Generic chatbots give generic answers — or invent tracking numbers that don't exist.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section id="features">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="kicker">Why SmartCS</div>
+        <h2>A support agent that<br><span class="grad">actually knows your store.</span></h2>
+        <p>Not a rule-based bot. It reads your product data, remembers each order, and answers like a real, helpful human — in the buyer's language.</p>
+      </div>
+      <div class="feat-grid">
+        <div class="feat"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20"/></svg></div><h3>English &amp; Russian</h3><p>Switch languages per conversation. Your buyers feel understood, not machine-translated.</p></div>
+        <div class="feat"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18v12H3zM3 10h18M7 15h4"/></svg></div><h3>Knows every order</h3><p>Feed it your orders and it reports real status, courier and tracking — never a made-up number.</p></div>
+        <div class="feat"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>No invented answers</h3><p>If it doesn't know, it asks or hands off to a human. It never guesses prices or shipping.</p></div>
+        <div class="feat"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></div><h3>Human handoff</h3><p>Complaints and tricky cases go to a real person instantly — with the full chat history attached.</p></div>
+        <div class="feat"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div><h3>One line of code</h3><p>Paste a snippet on your site and the chat widget is live. No developer required.</p></div>
+        <div class="feat"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0118 0 9 9 0 01-18 0z"/><path d="M12 7v5l3 2"/></svg></div><h3>Gets smarter weekly</h3><p>Unanswered questions are collected for review. Add the answer once and it never misses again.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW -->
+  <section id="how" class="soft">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="kicker">How it works</div>
+        <h2>Live in three simple steps.</h2>
+        <p>We do the setup. You just send us your information.</p>
+      </div>
+      <div class="steps">
+        <div class="step"><h3>Send your store info</h3><p>Product details, shipping policy, FAQs and a sample of your orders. A spreadsheet or a text file is fine.</p></div>
+        <div class="step"><h3>We set it up for you</h3><p>We build your knowledge base, connect the chat to your site or store, and test it end to end — within 24 hours.</p></div>
+        <div class="step"><h3>Watch it handle buyers</h3><p>Replies start flowing in English and Russian. You review the dashboard and add answers whenever you want.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRICING -->
+  <section id="pricing">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="kicker">Simple pricing</div>
+        <h2>One setup. One flat monthly fee.</h2>
+        <p>No per-message surprises. No long-term contract.</p>
+      </div>
+      <div class="price-wrap">
+        <div class="price">
+          <div class="top">
+            <div class="ribbon">Launch plan</div>
+            <div class="amount">$29<small> / month</small></div>
+            <div>plus a one-time <strong>$99</strong> setup</div>
+          </div>
+          <div class="body">
+            <div class="row"><span>One-time setup</span><span class="v">$99</span></div>
+            <div class="row"><span>Monthly hosting &amp; support</span><span class="v">$29/mo</span></div>
+            <div class="row"><span>Contract</span><span class="v">Cancel anytime</span></div>
+            <div class="incl">
+              <div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>Full knowledge-base setup</div>
+              <div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>English &amp; Russian replies</div>
+              <div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>Order-aware answers</div>
+              <div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>Human handoff included</div>
+              <div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>Chat widget on your site</div>
+              <div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>Dashboard &amp; analytics</div>
+            </div>
+            <a href="mailto:majiaao@kylinmake.cn?subject=SmartCS%20Setup%20Request" class="btn" style="width:100%">Start with a $99 setup</a>
+            <div class="note">Prefer to run it yourself? The source code is free and open under AGPL-3.0.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPLIANCE -->
+  <section class="compliance">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="kicker">Compliance first</div>
+        <h2>Built to respect the platforms.</h2>
+        <p>SmartCS is designed around what marketplace and ad platforms actually allow.</p>
+      </div>
+      <div class="comp-grid">
+        <div class="comp"><h4>Replies only</h4><p>Only responds to buyers who message first. No mass messaging, no spam.</p></div>
+        <div class="comp"><h4>AI clearly labelled</h4><p>Buyers are told they're talking to an AI assistant, as platforms and regulators require.</p></div>
+        <div class="comp"><h4>No fake humans</h4><p>We never simulate a real person or bypass platform risk controls.</p></div>
+        <div class="comp"><h4>Official APIs only</h4><p>Platform integrations use official open APIs — never hacks or automation tricks.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="kicker">FAQ</div>
+        <h2>Questions, answered.</h2>
+      </div>
+      <div class="faq">
+        <details class="qa"><q>Does it work with Ozon and Shopify?</q><div class="a">Yes. It works on any website via a one-line chat widget, and platform integrations use official APIs. Tell us which channels you use during setup and we'll configure what's supported.</div></details>
+        <details class="qa"><q>Do I need any technical skills?</q><div class="a">No. You send us your store information and we handle the setup, testing and launch. You manage everything afterward from a simple dashboard.</div></details>
+        <details class="qa"><q>What if it doesn't know the answer?</q><div class="a">It asks the buyer for details or hands the conversation to a human with the full history. It never invents a price, tracking number or policy.</div></details>
+        <details class="qa"><q>Is this allowed by the marketplaces?</q><div class="a">SmartCS only replies to inbound messages, clearly labels itself as AI, and uses official APIs. It does not mass-message, impersonate humans or bypass any platform rule.</div></details>
+        <details class="qa"><q>Can I cancel?</q><div class="a">Yes, anytime. There's no lock-in contract. The one-time $99 covers your initial setup.</div></details>
+        <details class="qa"><q>What happens to my data?</q><div class="a">Each store's data is isolated in its own tenant and never used for other customers. You can export or delete your data at any time.</div></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <div class="final">
+    <div class="wrap">
+      <h2>Stop losing buyers to <span class="grad">slow replies.</span></h2>
+      <p>Get your AI support live within 24 hours — $99 setup, then $29/month.</p>
+      <a href="mailto:majiaao@kylinmake.cn?subject=SmartCS%20Setup%20Request" class="btn">Get started — email us</a>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>© 2026 JAY MA · All rights reserved.</span>
+    <span><a href="mailto:majiaao@kylinmake.cn">majiaao@kylinmake.cn</a> · Open source under <a href="https://github.com/qilinrelease2026-dot/smart-cs" target="_blank" rel="noopener">AGPL-3.0</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
