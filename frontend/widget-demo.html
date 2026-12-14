@@ -26,7 +26,8 @@
       2. 问「我的订单到哪了」→ 验证订单感知（需带订单参数，见下）<br>
       3. 问「今天天气怎么样」→ 验证无关问题走兜底<br>
       4. 说「转人工」→ 验证人工接管后 AI 不再抢答<br>
-      <span style="color:#5b8cff">带订单演示：在网址后加 <code>&amp;order_no=SO20261213001</code> 或 <code>&amp;customer_ref=13800138000</code>，客服就能认出这单并报出物流。</span>
+      <span style="color:#5b8cff">带订单演示：在网址后加 <code>&amp;order_no=SO20261213001</code> 或 <code>&amp;customer_ref=13800138000</code>，客服就能认出这单并报出物流。</span><br>
+      <span style="color:#5b8cff">多语言预览：加 <code>&amp;lang=en</code> 或 <code>&amp;lang=ru</code> 看英文/俄文挂件。正式接入时在挂件代码里写 <code>data-lang="en"</code> 即可。</span>
     </div>
   </div>
   <script>
@@ -36,6 +37,9 @@
       var s = document.createElement('script');
       s.src = location.origin + '/widget.js';
       s.setAttribute('data-key', key);
+      // 挂件界面语言：zh / en / ru，默认 zh。网址加 &lang=en 预览英文挂件。
+      var lang = params.get('lang');
+      if (lang) s.setAttribute('data-lang', lang);
       var orderNo = params.get('order_no');
       var customerRef = params.get('customer_ref');
       if (orderNo) s.setAttribute('data-order-no', orderNo);
