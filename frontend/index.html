@@ -214,6 +214,25 @@
     .toast{left:16px;right:16px;text-align:center}
   }
   @media(max-width:420px){.cards{grid-template-columns:1fr}}
+
+  [hidden]{display:none!important}
+  .onb-progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 16px}
+  .onb-progress span{padding:10px 6px;text-align:center;background:#e9eef6;border-radius:10px;color:#475569;font-weight:700;font-size:14px;overflow-wrap:anywhere}
+  .onb-progress span.current{background:#3f6fe8;color:#fff}
+  .onb-progress span.done{background:#e0f5e9;color:#17653d}
+  .onb-panel{max-width:760px;overflow-wrap:anywhere}
+  .onb-panel label{display:block;font-weight:700;margin:14px 0 6px;color:#26374d}
+  .onb-panel input,.onb-panel textarea{margin-bottom:4px}
+  .onb-panel button,.onb-panel a.btn{min-height:44px;white-space:normal;text-align:center}
+  .onb-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px;align-items:center}
+  #page-onboarding button:disabled,#agentReplyBox button:disabled{opacity:.5;cursor:not-allowed}
+  .onb-notice{padding:12px;background:#fff9e9;border:1px solid #f0d592;border-radius:10px;color:#6b4b09;margin:12px 0;overflow-wrap:anywhere}
+  .onb-status{min-height:24px;font-weight:600;color:#264c86;overflow-wrap:anywhere}
+  .onb-dialog{background:#f4f7fb;border:1px solid #dbe4f3;border-radius:12px;padding:14px;margin:12px 0}
+  .onb-success{background:#edf9ef;border:1px solid #9ed9b2;border-radius:12px;padding:18px;color:#225b38;margin-top:14px}
+  #onb-qr{max-width:100%;height:auto;margin:12px 0;border:1px solid var(--line)}
+  @media(max-width:560px){.onb-progress span{font-size:12px;padding:8px 2px}.onb-panel{padding:16px}.onb-actions button,.onb-actions a.btn{flex:1 1 125px}#page-onboarding input,#page-onboarding textarea{font-size:16px}}
+
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -246,6 +265,7 @@
   </div>
   <div class="layout">
     <div class="sidebar" style="display:flex;flex-direction:column">
+      <div class="nav-item" data-page="onboarding" onclick="go('onboarding')">🚀 新手向导</div>
       <div class="nav-item active" data-page="overview" onclick="go('overview')">📊 概览</div>
       <div class="nav-item" data-page="guide" onclick="go('guide')">📖 使用说明</div>
       <div class="nav-item" data-page="insights" onclick="go('insights')">📈 数据看板</div>
@@ -271,12 +291,65 @@
     </div>
     <div class="main">
 
+      <div class="page" id="page-onboarding">
+        <h2>新手向导 · 走通完整客服流程</h2>
+        <div class="subtitle">第一次使用只需四步。无需建站、无需 AI 密钥，也不会向真实客户发送消息。</div>
+        <div class="onb-progress" aria-label="向导进度">
+          <span data-onb-badge="1">1 设置</span><span data-onb-badge="2">2 客户入口</span><span data-onb-badge="3">3 模拟咨询</span><span data-onb-badge="4">4 验收结案</span>
+        </div>
+        <p id="onb-readiness" role="status" class="onb-notice">正在读取本店配置…</p>
+        <section class="panel onb-panel" data-onb-step="1">
+          <h3>① 填写店铺信息</h3>
+          <p class="hint">欢迎语是顾客打开客服时看到的第一句话。店主可随时在设置里修改。</p>
+          <label for="onb-name">店铺名称</label><input id="onb-name" maxlength="100" autocomplete="off" placeholder="填写你的店铺名称">
+          <label for="onb-agent">客服名称</label><input id="onb-agent" maxlength="50" autocomplete="off" placeholder="例如 在线客服">
+          <label for="onb-greeting">欢迎语</label><textarea id="onb-greeting" maxlength="1000" placeholder="您好！请问有什么可以帮您？"></textarea>
+          <div class="onb-actions"><button id="onb-save" type="button" class="btn" disabled>保存并继续 →</button><button id="onb-use-existing" type="button" class="btn ghost" disabled>使用现有设置 →</button></div>
+        </section>
+        <section class="panel onb-panel" data-onb-step="2" hidden>
+          <h3>② 获得客户入口</h3>
+          <p>顾客只需打开这个聊天网页，无需安装 App、登录商家后台或填写账号密码。</p>
+          <p id="onb-share-note" class="onb-notice"></p>
+          <label for="onb-link">客户聊天链接</label><input id="onb-link" readonly autocomplete="off" aria-label="客户聊天链接">
+          <div class="onb-actions"><button id="onb-copy" type="button" class="btn">复制链接</button><a id="onb-preview" class="btn ghost" target="_blank" rel="noopener noreferrer" href="/admin">打开本机预览 ↗</a></div>
+          <div id="onb-qr-card" hidden><img id="onb-qr" alt="客户聊天网页二维码" width="180" height="180"><p class="hint" id="onb-qr-note"></p></div>
+          <p class="hint">这是公开客服入口，不是管理员登录凭证。切勿把管理员令牌、账号或密码发给客户。</p>
+          <div class="onb-actions"><button data-onb-next="3" class="btn" type="button">下一步：模拟咨询 →</button><button data-onb-next="1" class="btn ghost" type="button">返回设置</button></div>
+        </section>
+        <section class="panel onb-panel" data-onb-step="3" hidden>
+          <h3>③ 模拟一个真实网页咨询</h3>
+          <p>系统使用一名独立的演练访客走真实聊天接口，不联系外部平台，不发送真实订单或个人信息。演练会留在会话记录并占用一次会话额度。</p>
+          <div class="onb-dialog"><b>演练顾客说：</b><p id="onb-demo-query">【演练】请转人工：收货地址如何修改？（仅模拟，不填写真实地址）</p></div>
+          <button id="onb-send-demo" type="button" class="btn">发送演练咨询</button>
+          <div id="onb-inbox" hidden class="onb-dialog"><b>后台已收到：</b><p id="onb-incoming"></p><p id="onb-received-state" class="hint"></p>
+            <label for="onb-reply">你来回复（演练内容）</label><textarea id="onb-reply" maxlength="500">【演练回复】您好，我们已收到咨询，问题已处理。</textarea>
+            <button id="onb-send-reply" type="button" class="btn">发送人工回复并核验访客收到</button>
+            <p id="onb-visitor-ack" role="status" class="onb-notice" hidden></p>
+          </div>
+          <div class="onb-actions"><button id="onb-to-close" type="button" class="btn" disabled>下一步：结束会话 →</button><button data-onb-next="2" type="button" class="btn ghost">返回入口</button></div>
+        </section>
+        <section class="panel onb-panel" data-onb-step="4" hidden>
+          <h3>④ 结束演练会话</h3>
+          <p>点击结束后，系统保留聊天记录、不再允许向该会话发送回复，并查询访客状态确保真的结束。以后客户再次发消息可开始新咨询。</p>
+          <button id="onb-close-demo" type="button" class="btn">结束并验证状态</button>
+          <div id="onb-complete" class="onb-success" role="status" hidden>
+            <strong>✓ 网页客服人工闭环已通过</strong><p>已验证：访客消息 → 商家收到 → 人工回复 → 访客收到 → 服务端及访客确认结束。</p>
+            <p>这不代表 AI 回答准确、外部 WhatsApp/Ozon 等平台接通或公网可达；正式分享前，请通过配置好的 HTTPS 域名与独立设备验收。</p>
+            <div class="onb-actions"><button id="onb-view-history" type="button" class="btn">查看演练记录</button><button type="button" class="btn ghost" onclick="go('overview')">进入日常后台</button></div>
+          </div>
+        </section>
+        <p id="onb-status" class="onb-status" role="status" aria-live="polite"></p>
+        <div class="onb-actions"><button id="onb-abandon" class="btn ghost" type="button" hidden>提前结束本次演练</button><button id="onb-reset" type="button" class="btn ghost" hidden>再做一次演练</button><button class="btn ghost" type="button" onclick="go('overview')">暂时跳过，进入后台</button></div>
+        <p class="hint">演练进度只保留在当前页。离开前可以提前结束；若刷新中断，演练会话仍可在「会话记录」中人工结束。</p>
+      </div>
+
       <div class="page active" id="page-overview">
         <h2>概览</h2>
         <div class="subtitle" id="overviewSub">店铺智能客服运行一览</div>
         <div class="welcome">
-          <h3>👋 三步就能用起来</h3>
-          <p>不用懂技术，按顺序做完这三件事，客服就开始替你答了。</p>
+          <h3>👋 第一次使用？先完成一次真实演练</h3>
+          <p>不需要懂技术、不需要配置 AI。先设置店铺、获取顾客入口、发送模拟咨询并人工回复，最后验证结案。</p>
+          <button class="btn" onclick="go('onboarding')" style="margin:12px 0">启动新手向导 →</button>
           <div class="steps">
             <div class="step">
               <div class="n">1</div>
@@ -551,8 +624,9 @@
               </div>
               <div style="display:flex;gap:8px">
                 <input id="agentReplyInput" placeholder="输入回复内容，回车发送…" onkeydown="if(event.key==='Enter')sendAgentReply()">
-                <button class="btn" onclick="sendAgentReply()">发送回复</button>
+                <button class="btn" id="agentSendBtn" onclick="sendAgentReply()">发送回复</button>
               </div>
+              <button class="btn ghost sm" id="agentCloseBtn" style="margin-top:10px" onclick="closeCurrentConv()">结束本次会话</button>
             </div>
           </div>
         </div>
@@ -747,6 +821,7 @@ async function doLogin(){
     document.getElementById('app').style.display = 'block';
     document.getElementById('shopName').textContent = r.tenant.name;
     await loadAll();
+    if(TENANT && TENANT.role==='owner') go('onboarding');
   }catch(e){ err.textContent = e.message; }
 }
 function logout(){
@@ -791,6 +866,8 @@ async function loadAll(){
 function go(page){
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active', n.dataset.page===page));
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active', p.id==='page-'+page));
+  if(page==='onboarding' && typeof onboardingInit==='function') onboardingInit();
+  if(page==='conversations') loadConvs().catch(e=>toast(e.message));
 }
 
 async function loadKb(){
@@ -909,7 +986,7 @@ async function loadConvs(){
   if(!CONVS.length){ el.innerHTML='<div class="empty">暂无会话</div>'; return; }
   el.innerHTML = CONVS.map(c=>`
     <div class="conv-row ${CURRENT_CONV===c.id?'active':''}" onclick="openConv(${c.id})">
-      <div class="who">访客 ${esc(c.visitor_id.slice(0,10))} <span class="status-pill ${c.status==='human'?'human':''}">${c.status==='human'?'人工':'AI'}</span></div>
+      <div class="who">访客 ${esc(c.visitor_id.slice(0,10))} <span class="status-pill ${c.status==='human'?'human':''}">${c.status==='closed'?'已结束':c.status==='human'?'人工':'AI'}</span></div>
       <div class="last">${esc(c.last_message)}</div>
       <div class="meta">${esc(c.channel)} · ${c.country?esc(c.country)+' · ':''}${c.client_ip?esc(c.client_ip)+' · ':''}${esc(c.updated_at.slice(5,16))}</div>
     </div>`).join('');
@@ -928,11 +1005,15 @@ async function openConv(id){
   box.style.display='block';
   const conv=CONVS.find(c=>c.id===id);
   const isHuman=conv && conv.status==='human';
+  const isClosed=conv && conv.status==='closed';
+  document.getElementById('agentReplyInput').disabled=!!isClosed;
+  document.getElementById('agentSendBtn').disabled=!!isClosed;
+  document.getElementById('agentCloseBtn').hidden=!!isClosed;
   if(conv && conv.channel !== 'widget'){
     box.style.display='none';
     const notice = document.createElement('p'); notice.textContent='该渠道后台人工发送暂不可用，请用平台官方客户端回复。'; notice.setAttribute('role','status'); el.appendChild(notice); return;
   }
-  document.getElementById('agentStatus').textContent = isHuman?'人工已接管':'AI 接待中 · 你可直接回复接管';
+  document.getElementById('agentStatus').textContent = isClosed?'会话已结束 · 记录已保留':isHuman?'人工已接管':'AI 接待中 · 你可直接回复接管';
   // 接管按钮：AI 接待时显示，点了立即让 AI 闭嘴
   let tbtn=document.getElementById('takeoverBtn');
   if(!tbtn){
@@ -941,7 +1022,7 @@ async function openConv(id){
     tbtn.style.marginLeft='8px'; tbtn.onclick=takeoverConv;
     document.getElementById('agentReplyBox').querySelector('div').appendChild(tbtn);
   }
-  tbtn.style.display=isHuman?'none':'inline-flex';
+  tbtn.style.display=isHuman||isClosed?'none':'inline-flex';
   tbtn.textContent='接管会话（AI 闭嘴）';
 }
 async function takeoverConv(){
@@ -950,6 +1031,14 @@ async function takeoverConv(){
     await api('/api/conversations/'+CURRENT_CONV+'/takeover',{method:'POST'});
     toast('已接管，AI 不再回复'); await openConv(CURRENT_CONV);
   }catch(e){ toast(e.message); }
+}
+async function closeCurrentConv(){
+  const id=CURRENT_CONV;
+  if(!id || !confirm('结束本次会话？历史记录会保留，客户端可再次发起新的咨询。')) return;
+  try{
+    await api('/api/conversations/'+id+'/close',{method:'POST'});
+    await openConv(id);toast('会话已结束');
+  }catch(e){toast(e.message);}
 }
 async function sendAgentReply(){
   if(!CURRENT_CONV) return;
@@ -1727,6 +1816,7 @@ try{
   }
 }catch(e){}
 </script>
+<script src="/onboarding.js"></script>
 <div id="connection-banner" role="status" hidden style="position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#773b00;color:#fff;padding:12px;text-align:center">网络已断开；无法发送或获取实时客服数据 / Offline</div>
 <script>
 (function(){

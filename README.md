@@ -11,7 +11,7 @@ An open-source AI customer-service system for e-commerce sellers. Paste one snip
 ## About the author / Business inquiries
 
 - **Author**: JAY MA
-- **Email**: majiaao@kylinmake.cn (custom development, private deployment, official platform integrations — usually answered the same day)
+- **Project contact**: [GitHub Issues](https://github.com/qilinrelease2026-dot/smart-cs/issues) (custom development, private deployment, official platform integrations)
 - **Source**: https://github.com/qilinrelease2026-dot/smart-cs
 
 Free and open source. For **paid custom work, private deployment, multi-platform official API integrations, or technical support**, use the email above.
@@ -35,13 +35,19 @@ python -m venv .venv
 .venv/Scripts/python.exe -m uvicorn main:app --host 0.0.0.0 --port 8765
 ```
 
-Open `http://localhost:8765/admin`. Demo account:
+Open `http://localhost:8765/admin` for isolated local testing. Initial administrator:
 
 - Username `admin`, password from `backend/data/admin-initial-password.txt` or configured CS_ADMIN_PASSWORD
 
-Optional: set the `ZHIPUAI_API_KEY` environment variable to enable LLM answers; without it, lightweight knowledge retrieval is used — the product still works end to end.
+Optional: set the `ZHIPUAI_API_KEY` environment variable to enable LLM answers; without it, knowledge-base rules and human support are still available. Model quality and external integrations must be tested separately.
 
 > Key safety: when `CS_SECRET_KEY` is not set, the system generates a random 64-character key and saves it to `backend/data/secret.key` (stable across restarts). There is no forgeable default key. In production, set `CS_SECRET_KEY` explicitly and never commit `data/secret.key`.
+
+### First use: beginner walkthrough
+
+After signing in as the merchant owner, follow the new-user wizard: configure the shop and greeting → copy its public customer chat link or QR → send a fictional practice inquiry → reply through the real merchant API → verify receipt and close the conversation. No AI key is necessary. It creates an explicitly marked practice conversation, not a real customer contact. Configure HTTPS and verify access from an independent device before sharing with real customers; AI and external WhatsApp/Ozon channels require separate commissioning.
+
+[One-page Chinese walkthrough](ONBOARDING.zh-CN.md)
 
 ### Opening it on a phone (PWA, no native app needed)
 
@@ -57,7 +63,7 @@ The phone opens the **merchant console** (view data, reply to web messages, mana
 | A · Tailscale (free, try first) | Run `setup-remote-access.bat`; install Tailscale on PC and phone, sign in to the same account. Works remotely while the PC stays on | No — PC must stay on | Free |
 | B · Cloud server (complete) | Deploy to a 24/7 VPS + domain + HTTPS, follow `DEPLOY.md` | **Yes — PC can be off** | ~$5–9/month |
 
-`/mobile` auto-detects Tailscale: once installed and signed in, refresh and the remote-access QR code appears. The "How to use" page in the console has the same guide.
+`/mobile` displays the configured HTTPS console destination or discovered local-network addresses. Verify remote access independently. The "How to use" page in the console has the same guide.
 
 Both the console and the widget are mobile-friendly: single-column narrow layout, horizontally scrollable tables, 16px inputs to prevent iOS zoom; the widget panel goes full-width on phones. The console top bar switches between **中 / EN / RU** (remembered), and the widget greeting follows the selected language.
 
@@ -220,7 +226,7 @@ Compared with MIT, the key AGPL constraints:
 - If you **modify the source and provide it to users over a network** (e.g. run a modified SaaS), you must make your modified version's **complete source** available to those users — AGPL's "network use counts as distribution" clause (section 13), preventing a take-and-close approach
 - No warranty — see the license text
 
-> Need closed-source commercial use? Contact majiaao@kylinmake.cn about a **commercial license** (dual-licensing can avoid the AGPL source-disclosure obligation).
+> Need closed-source commercial use? Contact [GitHub Issues](https://github.com/qilinrelease2026-dot/smart-cs/issues) about a **commercial license** (dual-licensing can avoid the AGPL source-disclosure obligation).
 
 Only official open interfaces are used. No capability to bypass platform risk controls, simulate human actions, or mass-harass. Please comply with the target platforms' terms and local law (including AI-generated content labeling rules).
 
@@ -233,6 +239,6 @@ Bug reports, suggestions and patches are welcome:
 - 📖 **[CONTRIBUTING.md](CONTRIBUTING.md)** — dev setup, conventions, pre-commit checklist
 - 🐛 **[Report a bug](.github/ISSUE_TEMPLATE/bug_report.md)** / 💡 **[Suggest a feature](.github/ISSUE_TEMPLATE/feature_request.md)** — or use the matching template on the repo's Issues page
 - 🤝 **[Code of Conduct](CODE_OF_CONDUCT.md)** — friendly, inclusive, respectful
-- 📧 Custom work / private deployment / commercial licensing: **majiaao@kylinmake.cn**
+- Project inquiries — Custom work / private deployment / commercial licensing: **[GitHub Issues](https://github.com/qilinrelease2026-dot/smart-cs/issues)**
 
 Open source is hard work. Even a ⭐ star or one real bug report helps a lot.

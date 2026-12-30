@@ -33,6 +33,9 @@
   var lastPollId = 0;          // 已收到的最后一条人工消息 id
   var pollTimer = null;        // 人工接管后的轮询句柄
   var humanMode = false;
+  var pollBusy = false;
+  var pollEpoch = 0;
+  var closedNotified = false;
 
   // 挂件界面文案三语。注意：AI 的答复正文由服务端按知识库语言生成，
   // 这里只负责"界面"文字（欢迎语前缀 / 按钮 / 提示 / 状态）。
@@ -42,7 +45,7 @@
       title: '通常几分钟内回复', humanTag: '转人工', close: '关闭',
       placeholder: '输入您的问题…', send: '发送', online: '在线咨询',
       aiLabel: '【AI 智能助手】', history: '已为您同步历史对话记录，人工接入时无需重复描述。',
-      humanDone: '人工客服已收到，正在为您处理…', humanOnline: '人工客服 · 在线',
+      humanDone: '人工客服已收到，正在为您处理…', humanOnline: '人工客服 · 在线', sessionClosed: '本次会话已结束。如仍需帮助，发送新消息即可开始新的咨询。',
       humanPrefix: '人工客服 · ', handoff: '已转人工 · 原因：',
       handoffTail: '（历史记录已同步，请稍候）',
       fail: '抱歉，服务暂时不可用，请稍后再试。', netfail: '网络异常，请稍后再试。'
@@ -52,7 +55,7 @@
       title: 'Usually replies in a few minutes', humanTag: 'Human agent', close: 'Close',
       placeholder: 'Type your question…', send: 'Send', online: 'Chat with us',
       aiLabel: '[AI Assistant]', history: 'We have synced your chat history, no need to repeat.',
-      humanDone: 'Your message reached our agent, please hold on…', humanOnline: 'Agent · Online',
+      humanDone: 'Your message reached our agent, please hold on…', humanOnline: 'Agent · Online', sessionClosed: 'This conversation is closed. Send a new message to start a new conversation.',
       humanPrefix: 'Agent · ', handoff: 'Transferred to human · Reason: ',
       handoffTail: ' (history synced, please wait)',
       fail: 'Sorry, service is temporarily unavailable. Please try again.', netfail: 'Network error, please retry.'
@@ -62,7 +65,7 @@
       title: 'Обычно отвечаем за пару минут', humanTag: 'Оператор', close: 'Закрыть',
       placeholder: 'Напишите ваш вопрос…', send: 'Отправить', online: 'Начать чат',
       aiLabel: '[ИИ-помощник]', history: 'История диалога загружена — повторять не нужно.',
-      humanDone: 'Оператор получил сообщение, пожалуйста, подождите…', humanOnline: 'Оператор · Онлайн',
+      humanDone: 'Оператор получил сообщение, пожалуйста, подождите…', humanOnline: 'Оператор · Онлайн', sessionClosed: 'Диалог завершён. Отправьте новое сообщение, чтобы начать новый диалог.',
       humanPrefix: 'Оператор · ', handoff: 'Передано оператору · Причина: ',
       handoffTail: ' (история загружена, подождите)',
       fail: 'Извините, сервис временно недоступен. Попробуйте позже.', netfail: 'Ошибка сети, попробуйте ещё раз.'
@@ -195,10 +198,7 @@
   function open() {
     if (panel.style.display === 'flex') { panel.style.display = 'none'; return; }
     panel.style.display = 'flex';
-    if (VISITOR && SESSION && !humanMode) {
-      fetch(API+'/api/widget/poll?key='+encodeURIComponent(KEY)+'&visitor_id='+encodeURIComponent(VISITOR),{headers:{'X-Widget-Session':SESSION},cache:'no-store'})
-        .then(r=>r.ok?r.json():null).then(d=>{if(d&&d.status==='human')startPolling()}).catch(()=>{});
-    }
+    if (VISITOR && SESSION) startPolling();
     if (!msgBox.children.length) {
       addMsg('bot', greetingText());
       addMsg('sys', L('history'));
@@ -212,26 +212,51 @@
     send();
   };
 
-  // 人工接管后轮询真人回复：3 秒一次，只在面板打开时查，收到即显示
+  function endConversation() {
+    if (!closedNotified) addMsg('sys', L('sessionClosed'));
+    closedNotified = true;
+    humanMode = false;
+    titleEl.textContent = CFG.agent_name || L('onlineAgent');
+    pollEpoch++;
+    clearInterval(pollTimer);
+    pollTimer = null;
+    VISITOR = ''; SESSION = ''; lastPollId = 0;
+    try { localStorage.removeItem(storageKey); } catch (_) {}
+  }
+
+  // 已开始咨询则轮询：即使最初由 AI 接待，也能收到坐席主动回复与结案。
+  // 只在面板可见时请求；同一时刻至多一个轮询，避免旧响应覆盖新会话。
   function startPolling() {
-    if (humanMode) return;
-    humanMode = true;
-    titleEl.textContent = L('humanOnline');
-    function poll() {
-      if (!humanMode || panel.style.display === 'none') return;
-      fetch(API + '/api/widget/poll?key=' + encodeURIComponent(KEY) +
+    if (pollTimer || !VISITOR || !SESSION) return;
+    async function poll() {
+      if (pollBusy || sendBtn.disabled || panel.style.display === 'none' || !VISITOR || !SESSION) return;
+      var epoch = pollEpoch;
+      pollBusy = true;
+      try {
+        var r = await fetch(API + '/api/widget/poll?key=' + encodeURIComponent(KEY) +
             '&visitor_id=' + encodeURIComponent(VISITOR) +
             '&channel=' + encodeURIComponent(CHANNEL) +
-            '&since=' + lastPollId, { cache: 'no-store', headers:{'X-Widget-Session': SESSION} })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) {
-          if (!d) return;
-          (d.messages || []).forEach(function (m) {
-            addMsg('human', m.content);
-            lastPollId = m.id;
-          });
-        })
-        .catch(function () { /* 轮询失败静默重试 */ });
+            '&since=' + lastPollId, { cache: 'no-store', headers:{'X-Widget-Session': SESSION} });
+        if (epoch !== pollEpoch) return;
+        if (r.status === 401) {
+          clearInterval(pollTimer); pollTimer = null;
+          VISITOR=''; SESSION=''; lastPollId=0; humanMode=false;
+          try {localStorage.removeItem(storageKey)} catch (_) {}
+          return;
+        }
+        if (!r.ok) return;
+        var d = await r.json();
+        if (epoch !== pollEpoch) return;
+        (d.messages || []).forEach(function (m) {
+          if (m.id > lastPollId) {addMsg('human', m.content);lastPollId = m.id;}
+        });
+        // Drain a full batch before displaying the terminal marker.
+        if (d.status === 'closed' && (d.messages || []).length < 50) {endConversation();return;}
+        if (d.status === 'human') {
+          humanMode = true; titleEl.textContent = L('humanOnline');
+        }
+      } catch (_) { /* 网络故障时下轮重试 */ }
+      finally {pollBusy = false;}
     }
     poll();
     pollTimer = setInterval(poll, 3000);
@@ -241,6 +266,8 @@
     var value = text.value.trim();
     if (!value || sendBtn.disabled) return;
     sendBtn.disabled=true;
+    pollEpoch++;
+    closedNotified=false;
     try { await ensureSession(); } catch (_) { addMsg('sys',L('fail')); sendBtn.disabled=false; return; }
     addMsg('me', value);
     text.value = '';
@@ -257,17 +284,20 @@
         if (!res.ok) { if (res.status === 401) {VISITOR=''; SESSION=''; try{localStorage.removeItem(storageKey)}catch(_){} } text.value=value; addMsg('bot', res.d.answer || L('fail')); return; }
         // 人工已接管的追问：不显示 bot 气泡（否则会闪一条带 AI 标识的话术），
         // 只提示等待真人，并继续轮询人工回复。
+        if (res.d.conversation_closed) {endConversation();return;}
         if (res.d.waiting_human) {
+          humanMode=true;titleEl.textContent=L('humanOnline');
           addMsg('sys', L('humanDone'));
           startPolling();
           return;
         }
         addMsg('bot', res.d.answer);
         if (res.d.handoff) {
+          humanMode=true;titleEl.textContent=L('humanOnline');
           var reason = res.d.reason || '';
           addMsg('sys', L('handoff') + reason + L('handoffTail'));
-          startPolling();
         }
+        startPolling();
       })
       .catch(function () { text.value=value; addMsg('bot', L('netfail')); })
       .finally(function () { sendBtn.disabled = false; text.focus(); });

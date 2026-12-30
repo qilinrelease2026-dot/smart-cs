@@ -8,6 +8,7 @@
 """
 import base64
 import hashlib
+import io
 import hmac
 import os
 import re
@@ -15,6 +16,7 @@ import secrets
 import threading
 import time
 from pathlib import Path
+from urllib.parse import urlencode
 
 import logging
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
@@ -27,9 +29,9 @@ from sqlalchemy.orm import Session
 
 from db import (DATA_DIR, Conversation, Knowledge, Message, Order, PLANS, SessionLocal,
                 Tenant, User, init_db, verify_password, hash_password)
-from llm import answer, handoff_reason, retrieve as kb_retrieve
+from llm import answer, handoff_reason, retrieve as kb_retrieve, ZHIPU_API_KEY
 from geo import country_of
-from mobile import router as mobile_router
+from mobile import router as mobile_router, public_base
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT_DIR / "frontend"
@@ -405,6 +407,29 @@ def me(request: Request, db: Session = Depends(get_db)):
     return data
 
 
+@app.get("/api/onboarding/status")
+def onboarding_status(request: Request, db: Session = Depends(get_db)):
+    """Return only deployment readiness and an explicitly public customer link/QR."""
+    user = current_user(request, db)
+    t = user.tenant
+    public = public_base()
+    loopback = request.url.hostname in {"127.0.0.1", "localhost", "::1"}
+    base = public or (str(request.base_url).rstrip("/") if loopback else "")
+    link = base + "/chat?" + urlencode({"key": t.widget_key}) if base else ""
+    png = ""
+    if link:
+        import qrcode
+        buf = io.BytesIO()
+        qrcode.make(link).save(buf, format="PNG")
+        png = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    return JSONResponse({"owner": user.role == "owner",
+                         "ai_configured": bool(ZHIPU_API_KEY),
+                         "public_https_configured": bool(public),
+                         "customer_url": link,
+                         "customer_qr": png},
+                        headers={"Cache-Control":"no-store"})
+
+
 @app.get("/api/stats")
 def stats(request: Request, db: Session = Depends(get_db)):
     t = current_tenant(request, db)
@@ -765,19 +790,30 @@ def get_messages(conv_id: int, request: Request, db: Session = Depends(get_db)):
              "source_ids": m.source_ids, "created_at": str(m.created_at)} for m in msgs]
 
 
-@app.post("/api/conversations/{conv_id}/takeover")
-def takeover_conversation(conv_id: int, request: Request, db: Session = Depends(get_db)):
-    """坐席主动接管：该会话 AI 立即闭嘴，后续由真人回复。"""
-    t = current_tenant(request, db)
+def _widget_conversation(db: Session, tenant_id: int, conv_id: int):
     conv = db.query(Conversation).filter(Conversation.id == conv_id,
-                                         Conversation.tenant_id == t.id).first()
+                                         Conversation.tenant_id == tenant_id).first()
     if not conv:
         raise HTTPException(404, "会话不存在")
+    if conv.channel != "widget":
+        raise HTTPException(409, "此渠道尚未接入后台会话操作，请使用平台官方客户端。")
+    return conv
+
+
+@app.post("/api/conversations/{conv_id}/takeover")
+def takeover_conversation(conv_id: int, request: Request, db: Session = Depends(get_db)):
+    """坐席主动接管；已结束的会话不可重新打开。"""
+    tenant_id = current_tenant(request, db).id
     with _write_lock:
-        conv.status = "human"
-        db.add(Message(conversation_id=conv_id, role="sys",
-                       content="人工客服已接管，AI 不再自动回复。"))
-        db.commit()
+        db.expire_all()
+        conv = _widget_conversation(db, tenant_id, conv_id)
+        if conv.status == "closed":
+            raise HTTPException(409, "该会话已结束；访客可以发起新的咨询。")
+        if conv.status != "human":
+            conv.status = "human"
+            db.add(Message(conversation_id=conv_id, role="sys",
+                           content="人工客服已接管，AI 不再自动回复。"))
+            db.commit()
     return {"ok": True, "status": "human"}
 
 
@@ -788,25 +824,38 @@ class AgentReplyIn(BaseModel):
 @app.post("/api/conversations/{conv_id}/reply")
 def agent_reply(conv_id: int, body: AgentReplyIn, request: Request,
                 db: Session = Depends(get_db)):
-    """坐席手动回复，消息以 role=human 落到会话，挂件轮询可见。"""
-    t = current_tenant(request, db)
+    """坐席回复；不能向已经结束或外部渠道会话发送。"""
+    tenant_id = current_tenant(request, db).id
     content = (body.content or "").strip()
     if not content:
         raise HTTPException(400, "回复内容不能为空")
-    conv = db.query(Conversation).filter(Conversation.id == conv_id,
-                                         Conversation.tenant_id == t.id).first()
-    if not conv:
-        raise HTTPException(404, "会话不存在")
-    if conv.channel != "widget":
-        raise HTTPException(409, "此渠道尚未支持后台人工发送，请使用平台官方客户端回复。")
     with _write_lock:
-        conv.status = "human"  # 坐席一旦回复，AI 永久闭嘴
+        db.expire_all()
+        conv = _widget_conversation(db, tenant_id, conv_id)
+        if conv.status == "closed":
+            raise HTTPException(409, "该会话已结束；请勿重复回复。")
+        conv.status = "human"
         msg = Message(conversation_id=conv_id, role="human", content=content[:2000])
         db.add(msg)
         db.commit()
         db.refresh(msg)
         msg_id = msg.id
     return {"ok": True, "id": msg_id}
+
+
+@app.post("/api/conversations/{conv_id}/close")
+def close_conversation(conv_id: int, request: Request, db: Session = Depends(get_db)):
+    """结束本店网页会话，保留全部记录；幂等，不虚构外部平台的结案状态。"""
+    tenant_id = current_tenant(request, db).id
+    with _write_lock:
+        db.expire_all()
+        conv = _widget_conversation(db, tenant_id, conv_id)
+        if conv.status != "closed":
+            conv.status = "closed"
+            db.add(Message(conversation_id=conv_id, role="sys",
+                           content="客服已结束本次会话；后续消息将创建新的咨询。"))
+            db.commit()
+    return {"ok": True, "status": "closed"}
 
 
 @app.get("/api/widget/poll")
@@ -845,7 +894,11 @@ def widget_poll(request: Request, key: str, visitor_id: str, since: int = 0, cha
 
 @app.post("/api/settings")
 def update_settings(body: SettingsIn, request: Request, db: Session = Depends(get_db)):
-    t = current_tenant(request, db)
+    t = require_owner(request, db).tenant
+    for field, limit in (("name", 100), ("greeting", 1000), ("agent_name", 50)):
+        value = getattr(body, field)
+        if value is not None and (not value.strip() or len(value) > limit):
+            raise HTTPException(400, "店铺名、客服名或欢迎语为空或超长")
     for field in ("name", "greeting", "fallback", "handoff_threshold",
                   "rate_limit_per_min", "logo_url", "agent_name", "agent_title",
                   "theme_color", "widget_position", "show_ai_label"):
@@ -1238,6 +1291,9 @@ def widget_chat(request: Request, body: WidgetChatIn, db: Session = Depends(get_
     with _write_lock:
         db.expire_all()
         conv = db.query(Conversation).filter(Conversation.id == conv_id).first()
+        if conv.status == "closed":
+            return {"answer":"本次会话已结束。如仍需帮助，请再次发起咨询。","handoff": False,
+                    "conversation_id": conv_id, "conversation_closed": True}
         if conv.status != "bot":
             return {"answer":"您的消息已收到，人工客服稍后回复您。","handoff": True,
                     "conversation_id": conv_id,"reason":"人工已接管","waiting_human":True}
@@ -1356,6 +1412,12 @@ async def whatsapp_webhook(tenant_key: str, request: Request, db: Session = Depe
 
 
 # ---------------- 静态资源 ----------------
+
+
+@app.get("/onboarding.js")
+def serve_onboarding():
+    return Response((FRONTEND / "onboarding.js").read_text(encoding="utf-8"),
+                    media_type="application/javascript", headers={"Cache-Control":"no-store"})
 
 
 @app.get("/widget.js")

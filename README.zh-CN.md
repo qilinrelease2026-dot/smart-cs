@@ -12,7 +12,7 @@
 ## 关于作者 / 商务合作
 
 - **作者**：JAY MA
-- **联系邮箱**：majiaao@kylinmake.cn（定制开发、私有部署、平台官方授权对接，一般当天回复）
+- **项目联系入口**：[GitHub Issues（项目问题）](https://github.com/qilinrelease2026-dot/smart-cs/issues)（定制开发、私有部署、平台官方授权对接）
 - **源码仓库**：https://github.com/qilinrelease2026-dot/smart-cs
 
 开源免费使用；需要**付费定制、私有化部署、多平台官方接口对接、技术 support** 走上面的邮箱。
@@ -37,13 +37,19 @@ python -m venv .venv
 .venv/Scripts/python.exe -m uvicorn main:app --host 0.0.0.0 --port 8765
 ```
 
-打开 `http://localhost:8765/admin`，演示账号：
+打开 `http://localhost:8765/admin`（仅本机演练），管理员账号：
 
 - 账号 `admin`，密码 `首次启动生成的独立密码（backend/data/admin-initial-password.txt）`
 
-可选：设置 `ZHIPUAI_API_KEY` 环境变量启用大模型应答；不设则用轻量召回直接答，功能完整可用。
+可选：设置 `ZHIPUAI_API_KEY` 环境变量启用大模型应答；未设置时可使用知识库规则与人工客服，模型能力及外部渠道须独立测试。
 
 > 密钥安全：未设置 `CS_SECRET_KEY` 时，系统自动生成 64 位随机密钥并保存到 `backend/data/secret.key`（重启后仍有效），已不存在可伪造的默认密钥。生产环境建议显式设置 `CS_SECRET_KEY` 环境变量，且不要把 `data/secret.key` 提交到代码仓库。
+
+### 第一次使用：新手向导
+
+管理员登录后台后，按「新手向导」操作：配置店铺/欢迎语 → 复制聊天入口或二维码 → 发送虚构演练咨询 → 后台真实回复 → 核验访客收到并结束。无需 AI 密钥；演练使用独立访客、保留明确演练记录，**不是联系真实客户**，不会验证外部平台服务。正式分享前配置 HTTPS 并在另一设备验证可访问性，真实 AI / WhatsApp / Ozon 等渠道需另行验证。
+
+👉 [中文一页操作指南](ONBOARDING.zh-CN.md)
 
 ### 手机端怎么打开（不套壳做 APK）
 
@@ -59,7 +65,7 @@ python -m venv .venv
 | A · Tailscale（免费，先试） | 双击 `setup-remote-access.bat`，电脑和手机都装 Tailscale 登同一账号；电脑开着即可异地连 | 否，电脑需开机联网 | 0 元 |
 | B · 云服务器（彻底） | 把系统部署到 24h 轻量服务器 + 域名 + HTTPS，按 `DEPLOY.md` 一步步做 | **是，电脑可关机** | 约 30–60 元/月 |
 
-`/mobile` 页面会自动检测 Tailscale：装好并登录后刷新，直接出现异地二维码。
+`/mobile` 页面展示配置的 HTTPS 客户后台地址或本机发现的局域网地址；跨网络连接是否可用需要另行实测。
 后台「使用说明」页也有同样指引。
 
 后台和挂件都已做手机适配：窄屏单列布局、表格横向滚动、输入框 16px 防 iOS 缩放；挂件面板在手机上自动铺满屏宽。后台顶栏可一键切换**中 / EN / RU** 三语界面（选择自动记住），挂件欢迎语也随语言走。
@@ -236,7 +242,7 @@ smart-cs/
 - 如果你**修改了源码并通过网络向用户提供服务**（比如自己改成 SaaS 对外运营），必须向用户提供你修改版的**完整源码**——这就是 AGPL 的"网络分发也算分发"条款（第 13 节），防止拿开源代码改一改就闭源卖服务；
 - 不提供任何担保，详见许可证全文。
 
-> 需要闭源商用的话，联系 majiaao@kylinmake.cn 谈**商业授权**（双许可模式下可绕开 AGPL 的开源义务）。
+> 需要闭源商用的话，联系 [GitHub Issues（项目问题）](https://github.com/qilinrelease2026-dot/smart-cs/issues) 谈**商业授权**（双许可模式下可绕开 AGPL 的开源义务）。
 
 只使用官方开放接口，不包含任何绕过平台风控、模拟人工、批量骚扰的能力。请遵守目标平台的服务条款与所在地法律（《人工智能生成合成内容标识办法》等）。
 
@@ -249,7 +255,7 @@ smart-cs/
 - 📖 **[贡献指南 CONTRIBUTING.md](CONTRIBUTING.md)** — 开发环境、代码约定、提交前自查清单
 - 🐛 **[报 Bug](.github/ISSUE_TEMPLATE/bug_report.md)** / 💡 **[提功能建议](.github/ISSUE_TEMPLATE/feature_request.md)** — 点仓库 Issues 页也有对应模板可选
 - 🤝 **[行为准则 CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** — 友好、包容、互相尊重
-- 📧 一对一定制 / 私有部署 / 商业授权：**majiaao@kylinmake.cn**
+- 项目咨询：一对一定制 / 私有部署 / 商业授权：**[GitHub Issues（项目问题）](https://github.com/qilinrelease2026-dot/smart-cs/issues)**
 
 开源不易，哪怕只是点个 ⭐ Star、或提一条你真实遇到的 bug，都是很大的帮助。
 
