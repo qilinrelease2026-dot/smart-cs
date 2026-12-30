@@ -223,7 +223,7 @@ OWN_ORDER_PATTERNS = (
 def match_order(db: Session, tenant_id: int, query: str,
                 order_no: str = "", customer_ref: str = ""):
     """从买家问题里认出订单：优先用挂件显式传来的订单号/买家标识，
-    其次从消息文本里抽订单号（如 SO20261213001）或 11 位手机号。
+    其次从消息文本里按识别规则抽取订单号或客户提供的 11 位手机号。
     强制 tenant_id 隔离，绝不跨店串单。
     返回 (Order|None, is_own_order 是否在问"我这一单")。"""
     q = query or ""
@@ -409,7 +409,11 @@ def answer(db: Session, tenant: Tenant, query: str, conversation_id: int,
         return text, [], True, "human", "人工已接管"
 
     top, context = retrieve(db, tenant.id, query)
-    order, is_own_order = match_order(db, tenant.id, query, order_no, customer_ref)
+    # Public visitor identifiers and message text do not authenticate order ownership.
+    # Until a verified merchant identity integration exists, fail closed for all channels.
+    if order_no or customer_ref or any(w in query for w in OWN_ORDER_PATTERNS) or re.search(r"[A-Za-z]{1,4}\d{6,28}|1\d{10}|改地址|收货地址|change.*address|track.*order|my order", query, re.I):
+        return "订单查询或修改须由人工客服验证身份后协助。", [], True, "human", "订单身份验证"
+    order, is_own_order = None, False
     order_context = _order_context(order)
     history = [
         (m.role, m.content)

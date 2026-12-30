@@ -215,6 +215,9 @@
   }
   @media(max-width:420px){.cards{grid-template-columns:1fr}}
 </style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>body{overscroll-behavior:none} input,textarea,select{font-size:16px !important} @media(max-width:600px){body{padding-bottom:env(safe-area-inset-bottom)} button{min-height:44px}.topbar{gap:5px;flex-wrap:wrap;height:auto;min-height:54px}.sidebar{position:sticky;top:0;align-self:flex-start;max-height:100dvh;overflow:auto}.main{overflow-wrap:anywhere}.login-card{max-width:calc(100vw - 24px)}}</style>
 </head>
 <body>
 
@@ -223,7 +226,7 @@
     <h1>智能客服 · 商家后台</h1>
     <p>多平台接入 · 喂资料即答 · 合规人工兜底</p>
     <div class="field"><label>账号</label><input id="loginUser" value="admin" autocomplete="username"></div>
-    <div class="field"><label>密码</label><input id="loginPass" type="password" value="admin123" autocomplete="current-password"></div>
+    <div class="field"><label>密码</label><input id="loginPass" type="password" autocomplete="current-password"></div>
     <div class="err" id="loginErr"></div>
     <button class="btn full" onclick="doLogin()">登 录</button>
   </div>
@@ -349,7 +352,7 @@
           <ul>
             <li><b>看客户问了啥</b>：「会话记录」里能看到每个客户和 AI 的全部对话。</li>
             <li><b>补知识</b>：「知识库」→「知识盲区」会自动列出 AI 没答好的问题，点一下就能补进知识库，越用越聪明。</li>
-            <li><b>认出老客户</b>：在网站里把订单号和手机号传给挂件（接入页有现成写法），客户问"我那单到哪了"，AI 会报真实物流；问改地址，核对身份后能直接改。</li>
+            <li><b>认出老客户</b>：订单查询或改地址一律转人工核验，请勿把手机号或订单号写入挂件参数。</li>
             <li><b>看效果</b>：「数据看板」能看到 AI 替你解决了多少、带来了多少意向客户。</li>
             <li><b>转人工</b>：客户喊"转人工"、投诉、或连续答不上来，系统自动切人工，AI 不再插嘴。</li>
           </ul>
@@ -480,7 +483,7 @@
             <div class="panel">
               <h3>③ 一键接入</h3>
               <div class="hint">把下面这行代码贴到网站 <code>&lt;/body&gt;</code> 结束标签前。任何建站平台只要能放自定义 HTML/JS 就能用。</div>
-              <div class="embed-code" id="installCode"></div>
+              <p><a id="customerLink" href="#" target="_blank" rel="noopener">客户独立聊天链接 / Customer chat link</a>（无需安装）</p><div class="embed-code" id="installCode"></div>
               <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
                 <button class="btn" onclick="copyInstall()">复制代码</button>
                 <button class="btn ghost" onclick="testWidget()">新窗口预览效果</button>
@@ -631,7 +634,7 @@
         表格第一行写表头 <code>问题</code> 和 <code>答案</code>（或 question / answer），没有表头就默认取前两列。
       </div>
       <div style="border:2px dashed var(--line);border-radius:12px;padding:24px;text-align:center;margin:12px 0">
-        <input type="file" id="kbFile" accept=".csv,.xlsx,.xls,.txt" onchange="previewKbFile(event)" style="font-size:13px">
+        <input type="file" id="kbFile" accept=".csv,.xlsx,.txt" onchange="previewKbFile(event)" style="font-size:13px">
         <div class="hint" style="margin-top:10px">选好文件会自动预览，确认没问题再入库</div>
       </div>
       <div id="kbFilePreview"></div>
@@ -643,8 +646,8 @@
 <div class="modal" id="seatModal">
   <div class="modal-card" style="width:420px">
     <h3 id="seatModalTitle">新增客服号</h3>
-    <div class="field"><label>登录账号</label><input id="seatUser" placeholder="例如：xiaozhang"></div>
-    <div class="field"><label>登录密码</label><input id="seatPass" type="text" placeholder="至少 6 位"></div>
+    <div class="field"><label>登录账号</label><input id="seatUser" placeholder="DEMO-AGENT"></div>
+    <div class="field"><label>登录密码</label><input id="seatPass" type="password" minlength="12" placeholder="至少 12 位"></div>
     <div class="err" id="seatErr"></div>
     <button class="btn full" onclick="saveSeat()">创建客服号</button>
     <button class="btn ghost sm" style="margin-top:14px" onclick="closeModal2('seatModal')">关闭</button>
@@ -654,11 +657,11 @@
 <div class="modal" id="tenantModal">
   <div class="modal-card" style="width:480px">
     <h3>开新店（新客户）</h3>
-    <div class="field"><label>店铺名称</label><input id="newShopName" placeholder="例如：张三的饰品店"></div>
-    <div class="field"><label>店铺标识（英文/数字，唯一）</label><input id="newShopSlug" placeholder="例如：zhangsan-store"></div>
+    <div class="field"><label>店铺名称</label><input id="newShopName" placeholder="DEMO-STORE（演示店铺）"></div>
+    <div class="field"><label>店铺标识（英文/数字，唯一）</label><input id="newShopSlug" placeholder="demo-store"></div>
     <div class="field"><label>套餐</label><select id="newShopPlan"></select></div>
     <div class="field"><label>管理员账号</label><input id="newShopUser" value="admin"></div>
-    <div class="field"><label>管理员密码</label><input id="newShopPass" type="text" value="admin123"></div>
+    <div class="field"><label>管理员密码</label><input id="newShopPass" type="password" minlength="12"></div>
     <div class="err" id="tenantErr"></div>
     <button class="btn full" onclick="saveTenant()">创建店铺</button>
     <button class="btn ghost sm" style="margin-top:14px" onclick="closeModal2('tenantModal')">关闭</button>
@@ -668,17 +671,17 @@
 <div class="modal" id="orderModal">
   <div class="modal-card" style="width:520px">
     <h3 id="orderModalTitle">新增订单</h3>
-    <div class="field"><label>订单号 *</label><input id="ordNo" placeholder="例如：SO20261213001"></div>
-    <div class="field"><label>买家标识（手机号/会员ID，用于自动认单）</label><input id="ordRef" placeholder="例如：13800138000"></div>
-    <div class="field"><label>买家称呼</label><input id="ordName" placeholder="例如：王女士"></div>
-    <div class="field"><label>商品摘要</label><input id="ordItems" placeholder="例如：脱模剂 5L × 2桶"></div>
-    <div class="field"><label>订单状态</label><input id="ordStatus" placeholder="例如：已发货 / 待发货 / 已签收"></div>
-    <div class="field"><label>金额</label><input id="ordAmount" placeholder="例如：286.00"></div>
-    <div class="field"><label>快递公司</label><input id="ordLogistics" placeholder="例如：圆通速递"></div>
-    <div class="field"><label>运单号</label><input id="ordTracking" placeholder="例如：YT8765432109"></div>
-    <div class="field"><label>下单时间</label><input id="ordPlaced" placeholder="例如：2026-12-13 10:24"></div>
-    <div class="field"><label>收货地址（AI 可帮买家修改）</label><input id="ordAddress" placeholder="例如：广东省惠州市博罗县XX路1号"></div>
-    <div class="field"><label>备注（选填）</label><input id="ordNote" placeholder="例如：客户要求加急"></div>
+    <div class="field"><label>订单号 *</label><input id="ordNo" placeholder="DEMO-ORDER-001"></div>
+    <div class="field"><label>买家标识（手机号/会员ID，用于自动认单）</label><input id="ordRef" placeholder="DEMO-CUSTOMER-001"></div>
+    <div class="field"><label>买家称呼</label><input id="ordName" placeholder="DEMO-CUSTOMER"></div>
+    <div class="field"><label>商品摘要</label><input id="ordItems" placeholder="DEMO-ITEM（演示商品）"></div>
+    <div class="field"><label>订单状态</label><input id="ordStatus" placeholder="演示状态（如待发货）"></div>
+    <div class="field"><label>金额</label><input id="ordAmount" placeholder="演示格式：0.00"></div>
+    <div class="field"><label>快递公司</label><input id="ordLogistics" placeholder="DEMO-CARRIER（虚构承运商）"></div>
+    <div class="field"><label>运单号</label><input id="ordTracking" placeholder="DEMO-NOT-A-SHIPMENT-001"></div>
+    <div class="field"><label>下单时间</label><input id="ordPlaced" placeholder="YYYY-MM-DD HH:mm（时间格式）"></div>
+    <div class="field"><label>收货地址（AI 可帮买家修改）</label><input id="ordAddress" placeholder="DEMO-ADDRESS（虚构地址，不可配送）"></div>
+    <div class="field"><label>备注（选填）</label><input id="ordNote" placeholder="演示备注"></div>
     <div class="err" id="ordErr"></div>
     <button class="btn full" onclick="saveOrder()">保存订单</button>
     <button class="btn ghost sm" style="margin-top:14px" onclick="closeModal2('orderModal')">关闭</button>
@@ -689,10 +692,10 @@
   <div class="modal-card" style="width:520px">
     <h3>批量导入订单</h3>
     <div class="hint">粘贴 JSON 数组，每个对象至少含 <code>order_no</code>，其余字段选填：<br>
-      <code>[{"order_no":"SO001","customer_ref":"13800138000","status":"已发货","logistics":"圆通","tracking_no":"YT123"}]</code><br>
-      已存在的订单号会自动跳过。
+      <code>[{"order_no":"DEMO-ORDER-001","customer_ref":"DEMO-CUSTOMER-001","status":"待发货","logistics":"DEMO-CARRIER","tracking_no":"DEMO-NOT-A-SHIPMENT-001"}]</code><br>
+      示例订单为虚构演示数据，不可用于实际履约；已存在的订单号会自动跳过。
     </div>
-    <textarea id="ordImportText" style="min-height:220px" placeholder='[{"order_no":"SO20261215001","customer_ref":"13600136000","customer_name":"陈先生","items":"脱模剂 5L","status":"已发货","logistics":"圆通","tracking_no":"YT999"}]'></textarea>
+    <textarea id="ordImportText" style="min-height:220px" placeholder='[{"order_no":"DEMO-ORDER-001","customer_ref":"DEMO-CUSTOMER-001","customer_name":"DEMO-CUSTOMER","items":"DEMO-ITEM","status":"待发货","logistics":"DEMO-CARRIER","tracking_no":"DEMO-NOT-A-SHIPMENT-001"}]'></textarea>
     <div class="err" id="ordImportErr"></div>
     <button class="btn full" style="margin-top:12px" onclick="doOrderImport()">导入订单</button>
     <button class="btn ghost sm" style="margin-top:14px" onclick="closeModal2('orderImportModal')">关闭</button>
@@ -702,7 +705,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-let TOKEN = localStorage.getItem('cs_token') || '';
+let TOKEN = sessionStorage.getItem('cs_token') || '';
 let TENANT = null;
 let KBS = [];
 let CONVS = [];
@@ -722,8 +725,9 @@ async function api(path, opts={}){
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(opts.body);
   }
-  const r = await fetch(path, opts);
-  if(r.status === 401){ logout(); throw new Error('登录已过期'); }
+  let r;
+  try {r = await fetch(path, opts);} catch (_) {throw new Error('网络无法连接，请检查后重试');}
+  if(r.status === 401 && TOKEN){ logout(); throw new Error('登录已过期'); }
   const data = await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(data.detail || '请求失败');
   return data;
@@ -738,7 +742,7 @@ async function doLogin(){
       password: document.getElementById('loginPass').value,
     }});
     TOKEN = r.token; TENANT = r.tenant;
-    localStorage.setItem('cs_token', TOKEN);
+    sessionStorage.setItem('cs_token', TOKEN);
     document.getElementById('login').style.display = 'none';
     document.getElementById('app').style.display = 'block';
     document.getElementById('shopName').textContent = r.tenant.name;
@@ -746,7 +750,7 @@ async function doLogin(){
   }catch(e){ err.textContent = e.message; }
 }
 function logout(){
-  TOKEN=''; TENANT=null; localStorage.removeItem('cs_token');
+  TOKEN=''; TENANT=null; sessionStorage.removeItem('cs_token'); localStorage.removeItem('cs_token'); location.reload();
   document.getElementById('app').style.display='none';
   document.getElementById('login').style.display='flex';
 }
@@ -762,6 +766,7 @@ async function loadAll(){
   const mobileUrl = document.getElementById('mobileUrl');
   if (mobileUrl) mobileUrl.textContent = origin + '/mobile';
   const embed = '<script src="'+origin+'/widget.js" data-key="'+me.widget_key+'"><\/script>';
+  const direct = document.getElementById('customerLink'); if(direct) direct.href=origin+'/chat?key='+encodeURIComponent(me.widget_key);
   document.getElementById('installCode').textContent = embed;
   document.getElementById('setName').value = me.name || '';
   document.getElementById('setGreeting').value = me.greeting || '';
@@ -800,7 +805,7 @@ function renderKb(){
   el.innerHTML = list.map(i=>`
     <div class="kb-item ${i.enabled?'':'off'}">
       <div class="kb-body">
-        <div class="kb-q"><span class="tag">${i.category}</span>${esc(i.question)}</div>
+        <div class="kb-q"><span class="tag">${esc(i.category)}</span>${esc(i.question)}</div>
         <div class="kb-a">${esc(i.answer)}</div>
       </div>
       <div class="kb-actions">
@@ -923,6 +928,10 @@ async function openConv(id){
   box.style.display='block';
   const conv=CONVS.find(c=>c.id===id);
   const isHuman=conv && conv.status==='human';
+  if(conv && conv.channel !== 'widget'){
+    box.style.display='none';
+    const notice = document.createElement('p'); notice.textContent='该渠道后台人工发送暂不可用，请用平台官方客户端回复。'; notice.setAttribute('role','status'); el.appendChild(notice); return;
+  }
   document.getElementById('agentStatus').textContent = isHuman?'人工已接管':'AI 接待中 · 你可直接回复接管';
   // 接管按钮：AI 接待时显示，点了立即让 AI 闭嘴
   let tbtn=document.getElementById('takeoverBtn');
@@ -989,13 +998,13 @@ function syncPreview(){
   const showLabel=aiBox ? aiBox.checked : true;
   const greeting=document.getElementById('setGreeting').value||'您好！有什么可以帮您？';
   document.getElementById('pgreeting').textContent=(showLabel?'【AI 智能助手】':'')+greeting;
-  const avatar=DRAFT.logo_url?`<img src="${DRAFT.logo_url}">`:'💬';
+  const avatar=/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(DRAFT.logo_url)?`<img src="${DRAFT.logo_url}">`:'💬';
   document.getElementById('pa').innerHTML=avatar;
   document.getElementById('pfab').innerHTML=avatar;
   document.getElementById('pfab').style.background=`linear-gradient(135deg,${color},${shade(color,-30)})`;
   document.getElementById('ph').style.background=`linear-gradient(135deg,${color},${shade(color,-30)})`;
   document.getElementById('pSend').style.background=color;
-  document.getElementById('logoPreview').innerHTML=DRAFT.logo_url?`<img src="${DRAFT.logo_url}">`:'💬';
+  document.getElementById('logoPreview').innerHTML=avatar;
   const isLeft=DRAFT.pos==='left';
   ['pw','pfab'].forEach(id=>{ const e=document.getElementById(id); e.style.left=isLeft?'16px':'auto'; e.style.right=isLeft?'auto':'16px'; });
   document.getElementById('pw').style.flexDirection=isLeft?'column':'column';
@@ -1073,7 +1082,7 @@ async function loadSeats(){
     <div class="seat-row">
       <div class="seat-avatar">${esc(s.username.slice(0,1).toUpperCase())}</div>
       <div class="smeta"><b>${esc(s.username)}</b><span>${s.role==='owner'?'店主（所有者）':'客服坐席'} · 创建于 ${esc(s.created_at.slice(0,10))}</span></div>
-      ${s.role==='owner' ? '<span class="pill">店主</span>' : `<button class="btn danger sm" onclick="delSeat(${s.id},'${esc(s.username)}')">删除</button>`}
+      ${s.role==='owner' ? '<span class="pill">店主</span>' : `<button class="btn danger sm" onclick="delSeat(${s.id})">删除</button>`}
     </div>`).join('');
 }
 function openSeatModal(){ document.getElementById('seatErr').textContent=''; document.getElementById('seatModal').classList.add('show'); }
@@ -1082,7 +1091,7 @@ async function saveSeat(){
   const err=document.getElementById('seatErr'); err.textContent='';
   const u=document.getElementById('seatUser').value.trim(), p=document.getElementById('seatPass').value.trim();
   if(!u||!p){ err.textContent='账号和密码都不能为空'; return; }
-  if(p.length<6){ err.textContent='密码至少 6 位'; return; }
+  if(new TextEncoder().encode(p).length < 12 || new TextEncoder().encode(p).length > 72){ err.textContent='密码须为 12–72 字节'; return; }
   try{
     await api('/api/seats',{method:'POST',body:{username:u,password:p,role:'agent'}});
     document.getElementById('seatUser').value=''; document.getElementById('seatPass').value='';
@@ -1091,7 +1100,8 @@ async function saveSeat(){
     toast('客服号已创建');
   }catch(e){ err.textContent=e.message; }
 }
-async function delSeat(id, name){
+async function delSeat(id){
+  const name=SEATS.find(s=>s.id===id)?.username || '';
   if(!confirm('确定删除客服号「'+name+'」？该账号将无法登录。')) return;
   try{
     await api('/api/seats/'+id,{method:'DELETE'});
@@ -1304,7 +1314,7 @@ if(TOKEN){
   api('/api/me').then(()=>{
     document.getElementById('login').style.display='none';
     document.getElementById('app').style.display='block';
-    loadAll();
+    loadAll().catch(err=>toast(navigator.onLine ? err.message : "网络断开，请重新连接"));
   }).catch(()=>logout());
 }
 
@@ -1360,7 +1370,7 @@ var I18N = {
     ['#page-guide h2','How to use'],
     ['#page-guide .subtitle','New here? Start with this 5-minute walkthrough.'],
     ['#page-guide .guide-sec:nth-of-type(2) h3','1. What does it do'],
-    ['#page-guide .guide-sec:nth-of-type(2) p','When a customer asks something, the AI answers from the knowledge you fed in — and hands over to a human when it cannot. It can also check real orders, report shipping, and change an address after identity verification.'],
+    ['#page-guide .guide-sec:nth-of-type(2) p','When a customer asks something, the AI answers from the knowledge you fed in — and hands over to a human when it cannot. Order-specific requests are handed to staff for independent identity verification.'],
     ['#page-guide .guide-sec:nth-of-type(3) h3','2. Three steps to start (important)'],
     ['#page-guide .guide-sec:nth-of-type(3) ol li:nth-child(1)','<b>Add knowledge</b> → Knowledge → Add entry. Enter the top 10 questions customers ask and their answers.'],
     ['#page-guide .guide-sec:nth-of-type(3) ol li:nth-child(2)','<b>Get the code</b> → Website Setup → copy the snippet → paste before <code>&lt;/body&gt;</code> on your site.'],
@@ -1368,7 +1378,7 @@ var I18N = {
     ['#page-guide .guide-sec:nth-of-type(4) h3','3. Daily use'],
     ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(1)','<b>Read chats</b>: Conversations shows full dialogue between every customer and the AI.'],
     ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(2)','<b>Fill gaps</b>: Knowledge Gaps lists questions the AI missed. One click adds them.'],
-    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(3)','<b>Recognize returning buyers</b>: pass order number and phone to the widget (example on setup page). Ask about shipping, get real tracking; ask to change address, identity check then update.'],
+    ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(3)','<b>Recognize returning buyers</b>: order queries and address changes require independent human identity verification.'],
     ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(4)','<b>Measure</b>: Analytics shows resolved chats and qualified leads.'],
     ['#page-guide .guide-sec:nth-of-type(4) ul li:nth-child(5)','<b>Human handoff</b>: complaints, handoff requests or repeated misses switch to a human; the AI stops replying.'],
     ['#page-guide .guide-sec:nth-of-type(5) h3','4. Use on mobile (no app needed)'],
@@ -1458,28 +1468,28 @@ var I18N = {
     ['#kbC','e.g. Shipping'],
     ['button[onclick="saveKb()"]','Save entry'],
     ['button[onclick="doImport()"]','Import'],
-    ['#seatUser','e.g. jane'],
+    ['#seatUser','DEMO-AGENT'],
     ['#seatPass','At least 6 characters'],
     ['button[onclick="saveSeat()"]','Create agent'],
-    ['#newShopName','e.g. Jane Store'],
+    ['#newShopName','DEMO-STORE (demo shop)'],
     ['.field:has(#newShopSlug) > label','Shop slug (letters/numbers, unique)'],
-    ['#newShopSlug','e.g. jane-store'],
+    ['#newShopSlug','demo-store'],
     ['.field:has(#newShopPlan) > label','Plan'],
     ['.field:has(#newShopUser) > label','Admin account'],
     ['.field:has(#newShopPass) > label','Admin password'],
     ['button[onclick="saveTenant()"]','Create shop'],
     ['.field:has(#ordNo) > label','Order number *'],
-    ['#ordNo','e.g. SO20261213001'],
-    ['#ordRef','e.g. phone or member ID'],
-    ['#ordName','e.g. Ms. Wang'],
-    ['#ordItems','e.g. Release agent 5L x 2'],
-    ['#ordStatus','e.g. shipped / pending / delivered'],
-    ['#ordAmount','e.g. 286.00'],
-    ['#ordLogistics','e.g. Courier name'],
-    ['#ordTracking','e.g. YT8765432109'],
-    ['#ordPlaced','e.g. 2026-12-13 10:24'],
-    ['#ordAddress','e.g. Full street address'],
-    ['#ordNote','e.g. Customer asked for express'],
+    ['#ordNo','DEMO-ORDER-001'],
+    ['#ordRef','DEMO-CUSTOMER-001'],
+    ['#ordName','DEMO-CUSTOMER'],
+    ['#ordItems','DEMO-ITEM (fictional item)'],
+    ['#ordStatus','Example status (pending shipment)'],
+    ['#ordAmount','Example format: 0.00'],
+    ['#ordLogistics','DEMO-CARRIER (fictional carrier)'],
+    ['#ordTracking','DEMO-NOT-A-SHIPMENT-001'],
+    ['#ordPlaced','YYYY-MM-DD HH:mm (date format)'],
+    ['#ordAddress','DEMO-ADDRESS (fictional; not deliverable)'],
+    ['#ordNote','Demo note'],
     ['button[onclick="saveOrder()"]','Save order'],
     ['button[onclick="doOrderImport()"]','Import orders'],
     ['.modal button[onclick="closeModal()"]','Close'],
@@ -1630,28 +1640,28 @@ var I18N = {
     ['#kbC','Например: Доставка'],
     ['button[onclick="saveKb()"]','Сохранить запись'],
     ['button[onclick="doImport()"]','Импорт'],
-    ['#seatUser','Например: ivan'],
+    ['#seatUser','DEMO-AGENT'],
     ['#seatPass','Не менее 6 символов'],
     ['button[onclick="saveSeat()"]','Создать оператора'],
-    ['#newShopName','Например: Магазин Ивана'],
+    ['#newShopName','DEMO-STORE (демонстрационный магазин)'],
     ['.field:has(#newShopSlug) > label','Идентификатор магазина (буквы/цифры, уникальный)'],
-    ['#newShopSlug','Например: ivan-store'],
+    ['#newShopSlug','demo-store'],
     ['.field:has(#newShopPlan) > label','Тариф'],
     ['.field:has(#newShopUser) > label','Аккаунт администратора'],
     ['.field:has(#newShopPass) > label','Пароль администратора'],
     ['button[onclick="saveTenant()"]','Создать магазин'],
     ['.field:has(#ordNo) > label','Номер заказа *'],
-    ['#ordNo','Например: SO20261213001'],
-    ['#ordRef','Например: телефон или ID клиента'],
-    ['#ordName','Например: Анна'],
-    ['#ordItems','Например: антипригар 5л × 2'],
-    ['#ordStatus','Например: отправлен / ожидает / получен'],
-    ['#ordAmount','Например: 286.00'],
-    ['#ordLogistics','Например: служба доставки'],
-    ['#ordTracking','Например: YT8765432109'],
-    ['#ordPlaced','Например: 2026-12-13 10:24'],
-    ['#ordAddress','Например: полный адрес доставки'],
-    ['#ordNote','Например: клиент просил срочно'],
+    ['#ordNo','DEMO-ORDER-001'],
+    ['#ordRef','DEMO-CUSTOMER-001'],
+    ['#ordName','DEMO-CUSTOMER'],
+    ['#ordItems','DEMO-ITEM (вымышленный товар)'],
+    ['#ordStatus','Пример статуса (ожидает отправки)'],
+    ['#ordAmount','Пример формата: 0.00'],
+    ['#ordLogistics','DEMO-CARRIER (вымышленный перевозчик)'],
+    ['#ordTracking','DEMO-NOT-A-SHIPMENT-001'],
+    ['#ordPlaced','YYYY-MM-DD HH:mm (формат даты)'],
+    ['#ordAddress','DEMO-ADDRESS (вымышленный, доставка невозможна)'],
+    ['#ordNote','Демонстрационная заметка'],
     ['button[onclick="saveOrder()"]','Сохранить заказ'],
     ['button[onclick="doOrderImport()"]','Импорт заказов'],
     ['.modal button[onclick="closeModal()"]','Закрыть'],
@@ -1688,7 +1698,7 @@ function setLang(lang){
       el.removeAttribute('data-i18n-ph');
     });
     // 动态生成的内容重载一次，恢复中文文案
-    if(typeof loadAll === 'function' && document.getElementById('app').style.display === 'block') loadAll();
+    if(typeof loadAll === 'function' && document.getElementById('app').style.display === 'block') loadAll().catch(err=>toast(navigator.onLine ? err.message : '网络断开，请重新连接'));
     return;
   }
   packs.forEach(function(item){
@@ -1705,7 +1715,7 @@ function setLang(lang){
       }
     });
   });
-  if(typeof loadAll === 'function' && document.getElementById('app').style.display === 'block') loadAll();
+  if(typeof loadAll === 'function' && document.getElementById('app').style.display === 'block') loadAll().catch(err=>toast(navigator.onLine ? err.message : '网络断开，请重新连接'));
 }
 
 var CURRENT_LANG = 'zh';
@@ -1717,5 +1727,14 @@ try{
   }
 }catch(e){}
 </script>
-</body>
+<div id="connection-banner" role="status" hidden style="position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#773b00;color:#fff;padding:12px;text-align:center">网络已断开；无法发送或获取实时客服数据 / Offline</div>
+<script>
+(function(){
+ localStorage.removeItem('cs_token');
+ const banner=document.getElementById('connection-banner');
+ const signal=()=>{banner.hidden=navigator.onLine};
+ addEventListener('online',signal); addEventListener('offline',signal);signal();
+ if(isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+})();
+</script></body>
 </html>

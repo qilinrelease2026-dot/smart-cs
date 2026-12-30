@@ -8,18 +8,25 @@
   var script = document.currentScript;
   var KEY = script && script.getAttribute('data-key');
   if (!KEY) { console.error('[智能客服] 缺少 data-key'); return; }
-  // 可选：登录买家可带订单号/买家标识，让客服认出"我那单"
-  // 用法：<script ... data-order-no="SO123" data-customer-ref="13800138000">
-  var ORDER_NO = script.getAttribute('data-order-no') || '';
-  var CUSTOMER_REF = script.getAttribute('data-customer-ref') || '';
-
   var API = script.src.replace(/\/widget\.js.*$/, '');
-  var VISITOR = localStorage.getItem('cs_visitor_id');
-  if (!VISITOR) {
-    VISITOR = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-    localStorage.setItem('cs_visitor_id', VISITOR);
+  var storageKey = 'cs_widget_session_v3_' + KEY;
+  var VISITOR = '', SESSION = '';
+  try {
+    var saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    VISITOR = saved.visitor_id || ''; SESSION = saved.session_token || '';
+  } catch (_) {}
+  var CHANNEL = 'widget';
+  async function ensureSession() {
+    if (VISITOR && SESSION) return;
+    var response = await fetch(API + '/api/widget/session', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({key:KEY})
+    });
+    if (!response.ok) throw new Error('Session unavailable');
+    var d = await response.json();
+    VISITOR = d.visitor_id; SESSION = d.session_token;
+    try {localStorage.setItem(storageKey, JSON.stringify(d));} catch (_) {}
   }
-  var CHANNEL = script.getAttribute('data-channel') || 'widget';
   // 界面语言：data-lang="zh|en|ru"，默认中文，向后兼容现有接入代码。
   var LANG = script.getAttribute('data-lang') || 'zh';
   if (['zh', 'en', 'ru'].indexOf(LANG) < 0) LANG = 'zh';
@@ -78,7 +85,7 @@
     return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
   }
   function avatarHTML(size) {
-    return CFG.logo_url
+    return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(CFG.logo_url)
       ? '<img src="' + CFG.logo_url + '" style="width:' + size + 'px;height:' + size +
         'px;border-radius:50%;object-fit:cover;display:block">'
       : '<span style="font-size:' + Math.round(size * 0.5) + 'px">💬</span>';
@@ -188,6 +195,10 @@
   function open() {
     if (panel.style.display === 'flex') { panel.style.display = 'none'; return; }
     panel.style.display = 'flex';
+    if (VISITOR && SESSION && !humanMode) {
+      fetch(API+'/api/widget/poll?key='+encodeURIComponent(KEY)+'&visitor_id='+encodeURIComponent(VISITOR),{headers:{'X-Widget-Session':SESSION},cache:'no-store'})
+        .then(r=>r.ok?r.json():null).then(d=>{if(d&&d.status==='human')startPolling()}).catch(()=>{});
+    }
     if (!msgBox.children.length) {
       addMsg('bot', greetingText());
       addMsg('sys', L('history'));
@@ -207,11 +218,11 @@
     humanMode = true;
     titleEl.textContent = L('humanOnline');
     function poll() {
-      if (!humanMode) return;
+      if (!humanMode || panel.style.display === 'none') return;
       fetch(API + '/api/widget/poll?key=' + encodeURIComponent(KEY) +
             '&visitor_id=' + encodeURIComponent(VISITOR) +
             '&channel=' + encodeURIComponent(CHANNEL) +
-            '&since=' + lastPollId, { cache: 'no-store' })
+            '&since=' + lastPollId, { cache: 'no-store', headers:{'X-Widget-Session': SESSION} })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           if (!d) return;
@@ -226,9 +237,11 @@
     pollTimer = setInterval(poll, 3000);
   }
 
-  function send() {
+  async function send() {
     var value = text.value.trim();
-    if (!value) return;
+    if (!value || sendBtn.disabled) return;
+    sendBtn.disabled=true;
+    try { await ensureSession(); } catch (_) { addMsg('sys',L('fail')); sendBtn.disabled=false; return; }
     addMsg('me', value);
     text.value = '';
     sendBtn.disabled = true;
@@ -236,13 +249,12 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          key: KEY, message: value, visitor_id: VISITOR, channel: CHANNEL,
-          order_no: ORDER_NO, customer_ref: CUSTOMER_REF
+          key: KEY, message: value, visitor_id: VISITOR, session_token: SESSION, channel: CHANNEL
         })
       })
-      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status:r.status, d: d }; }); })
       .then(function (res) {
-        if (!res.ok) { addMsg('bot', res.d.answer || L('fail')); return; }
+        if (!res.ok) { if (res.status === 401) {VISITOR=''; SESSION=''; try{localStorage.removeItem(storageKey)}catch(_){} } text.value=value; addMsg('bot', res.d.answer || L('fail')); return; }
         // 人工已接管的追问：不显示 bot 气泡（否则会闪一条带 AI 标识的话术），
         // 只提示等待真人，并继续轮询人工回复。
         if (res.d.waiting_human) {
@@ -257,11 +269,11 @@
           startPolling();
         }
       })
-      .catch(function () { addMsg('bot', L('netfail')); })
+      .catch(function () { text.value=value; addMsg('bot', L('netfail')); })
       .finally(function () { sendBtn.disabled = false; text.focus(); });
   }
   sendBtn.onclick = send;
-  text.onkeydown = function (e) { if (e.key === 'Enter') send(); };
+  text.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) send(); };
 
   // 先渲染默认外观，再拉取品牌配置覆盖 —— 挂件永远即时可见
   applyBrand();

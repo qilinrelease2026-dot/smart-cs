@@ -37,7 +37,7 @@ python -m venv .venv
 
 Open `http://localhost:8765/admin`. Demo account:
 
-- Username `admin`, password `admin123`
+- Username `admin`, password from `backend/data/admin-initial-password.txt` or configured CS_ADMIN_PASSWORD
 
 Optional: set the `ZHIPUAI_API_KEY` environment variable to enable LLM answers; without it, lightweight knowledge retrieval is used — the product still works end to end.
 
@@ -45,7 +45,7 @@ Optional: set the `ZHIPUAI_API_KEY` environment variable to enable LLM answers; 
 
 ### Opening it on a phone (PWA, no native app needed)
 
-The phone opens the **merchant console** (view data, reply to messages, manage orders). The buyer side is the chat widget, already responsive.
+The phone opens the **merchant console** (view data, reply to web messages, manage orders). Customers may use the widget or /chat?key=PUBLIC_WIDGET_KEY. See [CROSS_PLATFORM.md](CROSS_PLATFORM.md) for secure HTTPS setup and limitations.
 
 1. The service listens on `0.0.0.0:8765`. On the computer, open `http://localhost:8765/mobile` — it shows a QR code.
 2. Scan it with the phone camera → the console opens in the phone browser → use "Add to Home Screen" to make it behave like an app.
@@ -70,14 +70,14 @@ Both the console and the widget are mobile-friendly: single-column narrow layout
 | Multi-tenant console | ✅ | Tenants fully isolated, no data crossover |
 | Knowledge base | ✅ | Add single entries / bulk paste / enable-disable / delete / search |
 | Order management | ✅ | Add single / JSON bulk import / edit / delete, tenant-isolated |
-| Order-aware answers | ✅ | Recognizes "where's my order", reports real status/courier/tracking; structured answers even with no API key |
+| Order-aware answers | 🔒 | Order-specific questions are handed to an authorized agent for identity verification |
 | Knowledge-gap discovery | ✅ | Auto-collects questions the bot couldn't answer, add them back in one click |
 | Conversion dashboard | ✅ | AI resolution rate / handoff rate / lead inquiries / top questions / 14-day trend |
 | Human-like replies | ✅ | Natural tone, light small talk, guides next steps, never pretends to be a human (while the widget clearly labels itself as AI, for compliance) |
-| AI answers | ✅ | Zhipu GLM + knowledge retrieval + order context; graceful downgrade without a key |
+| AI answers | ✅ | Zhipu GLM + knowledge retrieval; graceful downgrade without a key |
 | Human-handoff fallback | ✅ | Keywords / complaint intent / risk scenarios / **emotional intensity** / repeated failures trigger handoff, with the reason reported |
 | AI-identity label toggle | ✅ | Shows "AI Assistant" by default (complies with labeling rules); sellers can turn it off in the console |
-| AI address change | ✅ | After identity verification, the AI edits the order address: rejects already-shipped orders, keeps an audit trail, no lost writes under concurrency |
+| AI address change | 🔒 | Disabled for anonymous visitors until verified merchant identity integration is available |
 | Visitor IP / country insight | ✅ | Records standalone-store visitor IPs (detects CDN forwarding), resolves the country, shows distribution on the dashboard |
 | Rate limiting | ✅ | Per-tenant + per-visitor limits, friendly message when exceeded |
 | Conversation log | ✅ | Full history, with source platform and hit knowledge entries |
@@ -123,24 +123,9 @@ Each tenant is one seller account (`Tenant` table). To build a white-label versi
 
 ## 3.4 How this differs from built-in marketplace AI assistants
 
-Marketplace bots (Taobao Xiaomi, Pinduoduo, etc.) only know **generic platform rules** — shipping windows, refund policies. When a buyer asks "**where is my order**" or "can I change my address", they can't answer, or just repeat generic rules. This product upgrades support from "answering knowledge" to "**a store assistant that knows orders and speaks like a human**":
+Order management remains available to authorized store staff. Import order records or add them manually in the console. Anonymous visitors cannot retrieve order details or modify addresses. Merchants must independently verify identity before using order records to help a customer. Browser-supplied identifiers are not authentication.
 
-| Dimension | Generic marketplace AI | This product |
-|---|---|---|
-| Order progress | Can't see the seller's orders, only repeats rules | With orders loaded, reports real status, courier and tracking |
-| Recognition | Doesn't know who the buyer is | With `customer_ref`, identifies the buyer's most recent order |
-| Tone | Mechanical FAQ repetition | Natural tone, small talk, next-step guidance, no human impersonation (while the widget clearly labels itself as AI) |
-| Without an LLM key | Most stop working | Orders and knowledge still get structured answers — works out of the box |
-| Branding | Platform's own image | Logo / assistant name / theme color / position all configurable, white-label ready |
-
-**Three ways to feed orders to the assistant**:
-1. Console → "📦 Order Management" → add one manually;
-2. Same page → "Bulk Import" → paste a JSON array (each needs at least `order_no`);
-3. The buyer types an order number or phone number in chat — the system matches it to that store's orders automatically.
-
-**Recognizing logged-in buyers on a standalone store**: add `data-customer-ref="buyer phone or member ID"` (or `data-order-no="order number"`) to the widget snippet. When a logged-in buyer opens the page, the assistant knows their order without them typing a number.
-
-**Never hand off a made-up answer (the trust bottom line, and the most expensive feature in competitors)**: almost every AI-support failure is hallucination — inventing a tracking number or quoting a price on the spot. This product hard-codes two rules: ① if a buyer asks about "my order" but it isn't in the system, ask for the order number — never fake it with generic shipping rules; ② if a buyer asks about price but the knowledge base has no explicit quote, hand off to a human — never invent a number. Leading products (Fin, Taotian) spend heavily on hallucination control; we block it at the answer layer with rules, and it passed dual-agent cross-validation.
+**Never hand off a made-up answer (the trust bottom line, and the most expensive feature in competitors)**: almost every AI-support failure is hallucination — inventing a tracking number or quoting a price on the spot. This product hard-codes two rules: ① if a buyer asks about their order, hand off for independent identity verification — never fake it with generic shipping rules; ② if a buyer asks about price but the knowledge base has no explicit quote, hand off to a human — never invent a number. Leading products (Fin, Taotian) spend heavily on hallucination control; we block it at the answer layer with rules, and it passed dual-agent cross-validation.
 
 ---
 
@@ -180,7 +165,7 @@ By priority:
 
 1. **Get 1–2 platforms running end to end**: Taobao (largest volume) and Douyin (fast growth) recommended, strictly through official open-platform authorization
 2. **Live agent takeover**: real-time agent replies in the console after handoff (currently handoff prompt + conversation log)
-3. **More actions that get things done**: refunds and address changes are done; next are compensation coupons and shipping-expedite tickets, all requiring official API authorization
+3. **More actions that get things done**: verified merchant identity and official API authorization are required before enabling automated order mutations
 4. **Smart knowledge import**: extract Q&A from Excel / PDF / product-detail URLs
 5. **Multi-instance deployment**: in-process throttling doesn't span processes; move rate-limit counters, conversation storage and throttle tokens to Redis/PostgreSQL at scale
 6. **Billing loop**: plans are in place; payment integration and expiry reminders pending

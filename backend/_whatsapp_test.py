@@ -90,7 +90,7 @@ print("\n=== D. Webhook 消息解析 ===")
 a = make_adapter()
 text_payload = {"entry": [{"changes": [{"value": {
     "messages": [{"from": "12345", "type": "text", "text": {"body": "  Where is my order?  "}}],
-    "contacts": [{"profile": {"name": "John"}}],
+    "contacts": [{"profile": {"name": "DEMO-CUSTOMER"}}],
 }}]}]}
 uid, txt = a.parse_message(text_payload)
 check(uid == "12345" and txt == "Where is my order?", "文本消息解析+去空白", f"got {(uid, txt)}")

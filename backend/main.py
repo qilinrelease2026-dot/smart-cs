@@ -25,7 +25,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from db import (Conversation, Knowledge, Message, Order, PLANS, SessionLocal,
+from db import (DATA_DIR, Conversation, Knowledge, Message, Order, PLANS, SessionLocal,
                 Tenant, User, init_db, verify_password, hash_password)
 from llm import answer, handoff_reason, retrieve as kb_retrieve
 from geo import country_of
@@ -42,21 +42,27 @@ def _load_secret_key() -> str:
     """
     env_key = os.getenv("CS_SECRET_KEY")
     if env_key:
+        if len(env_key.encode()) < 32:
+            raise ValueError("CS_SECRET_KEY must be at least 32 bytes")
         return env_key
-    key_file = Path(__file__).resolve().parent / "data" / "secret.key"
+    key_file = DATA_DIR / "secret.key"
     key_file.parent.mkdir(exist_ok=True)
     if key_file.exists():
         cached = key_file.read_text(encoding="utf-8").strip()
         if cached:
             return cached
     generated = secrets.token_hex(32)
-    key_file.write_text(generated, encoding="utf-8")
+    try:
+        with os.fdopen(os.open(key_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as handle:
+            handle.write(generated)
+    except FileExistsError:
+        return key_file.read_text(encoding="utf-8").strip()
     return generated
 
 
 logger = logging.getLogger(__name__)
 SECRET_KEY = _load_secret_key()
-TOKEN_TTL = 7 * 24 * 3600
+TOKEN_TTL = 12 * 3600
 
 app = FastAPI(title="智能客服 SaaS", version="0.1.0")
 app.include_router(mobile_router)
@@ -68,13 +74,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.middleware("http")
+async def protect_responses(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
 init_db()
 
 # ---------------- 鉴权 ----------------
 
 
-def make_token(tenant_id: int, user_id: int) -> str:
-    payload = f"{tenant_id}:{user_id}:{int(time.time())}"
+def make_token(tenant_id: int, user_id: int, password_hash: str = "") -> str:
+    fingerprint = hashlib.sha256(password_hash.encode()).hexdigest()[:24]
+    payload = f"{tenant_id}:{user_id}:{int(time.time())}:{fingerprint}"
     sig = hmac.new(SECRET_KEY.encode(), payload.encode(), hashlib.sha256).hexdigest()[:20]
     return base64.urlsafe_b64encode(f"{payload}:{sig}".encode()).decode()
 
@@ -83,42 +100,51 @@ def parse_token(token: str):
     try:
         raw = base64.urlsafe_b64decode(token.encode()).decode()
         payload, sig = raw.rsplit(":", 1)
-        tenant_id, user_id, ts = payload.split(":")
+        tenant_id, user_id, ts, fingerprint = payload.split(":")
         expected = hmac.new(SECRET_KEY.encode(), payload.encode(), hashlib.sha256).hexdigest()[:20]
         if not hmac.compare_digest(sig, expected):
             return None
-        if time.time() - int(ts) > TOKEN_TTL:
+        if not 0 <= time.time() - int(ts) <= TOKEN_TTL:
             return None
-        return int(tenant_id), int(user_id)
+        return int(tenant_id), int(user_id), fingerprint
     except Exception:
         return None
 
 
 def current_tenant(request: Request, db: Session) -> Tenant:
-    auth = request.headers.get("Authorization", "")
-    if not auth.startswith("Bearer "):
-        raise HTTPException(401, "请先登录")
-    parsed = parse_token(auth[7:])
-    if not parsed:
-        raise HTTPException(401, "登录已过期，请重新登录")
-    tenant = db.query(Tenant).filter(Tenant.id == parsed[0]).first()
-    if not tenant:
-        raise HTTPException(401, "租户不存在")
-    return tenant
+    user = current_user(request, db)
+    return user.tenant
 
 
 def current_user(request: Request, db: Session) -> User:
-    """从 token 解析当前登录用户。"""
     auth = request.headers.get("Authorization", "")
-    if not auth.startswith("Bearer "):
-        raise HTTPException(401, "请先登录")
-    parsed = parse_token(auth[7:])
+    parsed = parse_token(auth[7:]) if auth.startswith("Bearer ") else None
     if not parsed:
         raise HTTPException(401, "登录已过期，请重新登录")
-    user = db.query(User).filter(User.id == parsed[1]).first()
-    if not user:
+    user = db.query(User).filter(User.id == parsed[1], User.tenant_id == parsed[0]).first()
+    if not user or not user.tenant or not hmac.compare_digest(parsed[2],hashlib.sha256(user.password_hash.encode()).hexdigest()[:24]):
         raise HTTPException(401, "账号不存在")
+    if user.tenant.status != "active":
+        raise HTTPException(403, "店铺停用")
     return user
+
+
+def require_owner(request: Request, db: Session) -> User:
+    user = current_user(request, db)
+    if user.role != "owner":
+        raise HTTPException(403, "需要店主权限")
+    return user
+
+
+def validate_password(password: str):
+    if not 12 <= len(password.encode("utf-8")) <= 72 or password in ("admin123", "password1234"):
+        raise HTTPException(400, "密码须为 12–72 字节且不能是公开默认值")
+
+
+def safe_logo(data: str) -> str:
+    if data and (len(data) > 512*1024 or not re.fullmatch(r"data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+", data)):
+        raise HTTPException(400, "仅支持不超过 512KB 的 PNG/JPG/WEBP/GIF 图片")
+    return data
 
 
 def require_platform_admin(request: Request, db: Session) -> User:
@@ -222,9 +248,14 @@ class LogoIn(BaseModel):
     data_url: str
 
 
+class WidgetSessionIn(BaseModel):
+    key: str
+
+
 class WidgetChatIn(BaseModel):
     key: str
     message: str
+    session_token: str = ""
     visitor_id: str = "anonymous"
     channel: str = "widget"
     order_no: str = ""        # 挂件可带当前买家订单号，实现"查我那单"
@@ -236,7 +267,7 @@ class TenantCreateIn(BaseModel):
     slug: str
     plan: str = "trial"
     admin_username: str = "admin"
-    admin_password: str = "admin123"
+    admin_password: str
 
 
 class TenantPlanIn(BaseModel):
@@ -245,6 +276,10 @@ class TenantPlanIn(BaseModel):
     seat_limit: int | None = None
     kb_limit: int | None = None
     conv_limit: int | None = None
+
+
+class PasswordResetIn(BaseModel):
+    password: str
 
 
 class SeatCreateIn(BaseModel):
@@ -312,13 +347,19 @@ def apply_plan(t: Tenant, plan: str):
 
 
 @app.post("/api/login")
-def login(body: LoginIn, db: Session = Depends(get_db)):
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    with _write_lock:
+        if not check_rate(db, f"login-ip:{client_ip}", 20) or not check_rate(db, f"login-user:{body.username[:50]}", 8):
+            raise HTTPException(429, "登录请求过多，请稍后重试")
     user = db.query(User).filter(User.username == body.username).first()
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(401, "账号或密码错误")
     tenant = db.query(Tenant).filter(Tenant.id == user.tenant_id).first()
+    if not tenant or tenant.status != "active":
+        raise HTTPException(403, "店铺停用")
     return {
-        "token": make_token(tenant.id, user.id),
+        "token": make_token(tenant.id, user.id, user.password_hash),
         "tenant": {"id": tenant.id, "name": tenant.name, "slug": tenant.slug,
                    "widget_key": tenant.widget_key},
     }
@@ -358,7 +399,7 @@ def me(request: Request, db: Session = Depends(get_db)):
             "theme_color": t.theme_color or "#5b8cff",
             "widget_position": t.widget_position or "right",
             "show_ai_label": t.show_ai_label if t.show_ai_label is not None else True,
-            "username": u.username, "is_platform_admin": bool(u.platform_admin),
+            "username": u.username, "role":u.role, "is_platform_admin": bool(u.platform_admin),
             "role": u.role}
     data["quota"] = _quota(db, t)
     return data
@@ -587,17 +628,18 @@ def parse_kb_text(text: str):
 
 
 @app.post("/api/knowledge/upload")
-async def upload_knowledge_file(file: UploadFile = File(...)):
+async def upload_knowledge_file(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)):
     """上传 FAQ 文件，解析成问答行返回预览（不入库，等卖家确认）。
 
     支持 .csv / .xlsx / .xls / .txt。自动识别问答列（表头含"问/问题/question/q"
     与"答/答案/answer/a"），没有表头时取前两列。返回 rows 供前端勾选导入。
     """
+    current_tenant(request, db)
     filename = (file.filename or "").lower()
     ext = Path(filename).suffix
-    if ext not in (".csv", ".xlsx", ".xls", ".txt"):
+    if ext not in (".csv", ".xlsx", ".txt"):
         raise HTTPException(400, "只支持 CSV / Excel / TXT 文件")
-    raw = await file.read()
+    raw = await file.read(2 * 1024 * 1024 + 1)
     if len(raw) > 2 * 1024 * 1024:
         raise HTTPException(400, "文件不能超过 2MB")
     rows = []
@@ -605,13 +647,18 @@ async def upload_knowledge_file(file: UploadFile = File(...)):
         if ext == ".csv":
             import csv, io
             text = raw.decode("utf-8-sig", errors="replace")
-            data = list(csv.reader(io.StringIO(text)))
+            from itertools import islice
+            data = [row[:100] for row in islice(csv.reader(io.StringIO(text)), 501)]
         elif ext in (".xlsx", ".xls"):
-            import io
+            import io, zipfile
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                entries = archive.infolist()
+                if len(entries)>500 or sum(i.file_size for i in entries)>16*1024*1024:
+                    raise ValueError("xlsx exceeds expansion limit")
             from openpyxl import load_workbook
             wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
             ws = wb.active
-            data = [[("" if c is None else str(c)) for c in row] for row in ws.iter_rows(values_only=True)]
+            data = [[("" if c is None else str(c)) for c in row] for row in ws.iter_rows(min_row=1,max_row=min(ws.max_row or 501,501),max_col=min(ws.max_column or 100,100),values_only=True)]
             wb.close()
         else:  # txt —— 走已有的文本解析
             text = raw.decode("utf-8-sig", errors="replace")
@@ -750,6 +797,8 @@ def agent_reply(conv_id: int, body: AgentReplyIn, request: Request,
                                          Conversation.tenant_id == t.id).first()
     if not conv:
         raise HTTPException(404, "会话不存在")
+    if conv.channel != "widget":
+        raise HTTPException(409, "此渠道尚未支持后台人工发送，请使用平台官方客户端回复。")
     with _write_lock:
         conv.status = "human"  # 坐席一旦回复，AI 永久闭嘴
         msg = Message(conversation_id=conv_id, role="human", content=content[:2000])
@@ -761,16 +810,19 @@ def agent_reply(conv_id: int, body: AgentReplyIn, request: Request,
 
 
 @app.get("/api/widget/poll")
-def widget_poll(key: str, visitor_id: str, since: int = 0, channel: str = "widget",
+def widget_poll(request: Request, key: str, visitor_id: str, since: int = 0, channel: str = "widget",
                 db: Session = Depends(get_db)):
     """挂件轮询人工回复：只返回 role=human 且 id>since 的新消息。
 
     无需登录，但必须用 widget_key + visitor_id + channel 三元组定位，
     跨租户/跨访客都取不到，避免越权读取他人会话。
     """
+    if channel != "widget" or not re.fullmatch(r"v_[0-9a-f]{32}", visitor_id):
+        raise HTTPException(400, "请刷新客服窗口再试")
     t = db.query(Tenant).filter(Tenant.widget_key == key).first()
-    if not t:
+    if not t or t.status != "active":
         raise HTTPException(404, "客服配置不存在")
+    verify_visitor(t.id, visitor_id, request.headers.get("X-Widget-Session", ""))
     conv = db.query(Conversation).filter(
         Conversation.tenant_id == t.id,
         Conversation.visitor_id == visitor_id,
@@ -803,6 +855,8 @@ def update_settings(body: SettingsIn, request: Request, db: Session = Depends(ge
                 raise HTTPException(400, "主题色必须是 #RRGGBB 格式")
             if field == "widget_position" and value not in ("right", "left"):
                 raise HTTPException(400, "挂件位置只能是 right 或 left")
+            if field == "logo_url":
+                safe_logo(value)
             setattr(t, field, value)
     db.commit()
     return {"ok": True}
@@ -835,7 +889,8 @@ def list_seats(request: Request, db: Session = Depends(get_db)):
 
 @app.post("/api/seats")
 def add_seat(body: SeatCreateIn, request: Request, db: Session = Depends(get_db)):
-    t = current_tenant(request, db)
+    t = require_owner(request, db).tenant
+    validate_password(body.password.strip())
     if not body.username.strip() or not body.password.strip():
         raise HTTPException(400, "账号和密码都不能为空")
     if db.query(User).filter(User.username == body.username.strip()).first():
@@ -853,15 +908,39 @@ def add_seat(body: SeatCreateIn, request: Request, db: Session = Depends(get_db)
 @app.delete("/api/seats/{seat_id}")
 def delete_seat(seat_id: int, request: Request, db: Session = Depends(get_db)):
     t = current_tenant(request, db)
-    me_user = current_user(request, db)
+    me_user = require_owner(request, db)
     u = db.query(User).filter(User.id == seat_id, User.tenant_id == t.id).first()
     if not u:
         raise HTTPException(404, "客服号不存在")
-    if u.id == me_user.id:
+    if u.id == me_user.id or u.role == "owner":
         raise HTTPException(400, "不能删除当前登录的账号")
     db.delete(u)
     db.commit()
     return {"ok": True}
+
+
+@app.post("/api/seats/{seat_id}/password")
+def reset_seat_password(seat_id:int, body:PasswordResetIn, request:Request, db:Session=Depends(get_db)):
+    owner=require_owner(request,db)
+    target=db.query(User).filter(User.id==seat_id, User.tenant_id==owner.tenant_id, User.role=="agent").first()
+    if not target:
+        raise HTTPException(404,"客服号不存在")
+    validate_password(body.password)
+    target.password_hash=hash_password(body.password)
+    db.commit()
+    return {"ok":True}
+
+
+@app.post("/api/admin/tenants/{tenant_id}/owner-password")
+def reset_owner_password(tenant_id:int, body:PasswordResetIn, request:Request, db:Session=Depends(get_db)):
+    current = require_platform_admin(request,db)
+    target=db.query(User).filter(User.tenant_id==tenant_id, User.role=="owner",User.platform_admin==False).first()
+    if not target:
+        raise HTTPException(404,"店主账号不存在")
+    validate_password(body.password)
+    target.password_hash=hash_password(body.password)
+    db.commit()
+    return {"ok":True}
 
 
 # ---------------- 平台超管：开号 / 套餐管理 ----------------
@@ -886,6 +965,7 @@ def admin_tenants(request: Request, db: Session = Depends(get_db)):
 def admin_create_tenant(body: TenantCreateIn, request: Request,
                         db: Session = Depends(get_db)):
     require_platform_admin(request, db)
+    validate_password(body.admin_password.strip())
     if not body.name.strip() or not body.slug.strip():
         raise HTTPException(400, "店铺名和标识不能为空")
     if not re.fullmatch(r"[a-z0-9-]{2,40}", body.slug.strip()):
@@ -1042,12 +1122,38 @@ def widget_config(key: str, db: Session = Depends(get_db)):
             "show_ai_label": t.show_ai_label if t.show_ai_label is not None else True}
 
 
+def visitor_token(tenant_id: int, visitor: str) -> str:
+    return hmac.new(SECRET_KEY.encode(), f"widget:{tenant_id}:{visitor}".encode(), hashlib.sha256).hexdigest()
+
+
+def verify_visitor(tenant_id: int, visitor: str, token: str):
+    if not re.fullmatch(r"v_[0-9a-f]{32}", visitor) or not hmac.compare_digest(visitor_token(tenant_id, visitor), token):
+        raise HTTPException(401, "请刷新客服窗口再试")
+
+
+@app.post("/api/widget/session")
+def widget_session(body: WidgetSessionIn, request: Request, db: Session = Depends(get_db)):
+    t = db.query(Tenant).filter(Tenant.widget_key == body.key, Tenant.status == "active").first()
+    if not t:
+        raise HTTPException(404, "客服配置不存在")
+    with _write_lock:
+        if not check_rate(db, f"session:{t.id}:{request.client.host if request.client else 'unknown'}", 30):
+            raise HTTPException(429, "请求过多")
+    visitor = "v_" + secrets.token_hex(16)
+    return {"visitor_id":visitor,"session_token":visitor_token(t.id,visitor)}
+
+
 @app.post("/api/widget/chat")
 def widget_chat(request: Request, body: WidgetChatIn, db: Session = Depends(get_db)):
     """访客主动发消息才触发；双维度限流 + 人工兜底。"""
     t = db.query(Tenant).filter(Tenant.widget_key == body.key).first()
     if not t:
         raise HTTPException(404, "客服配置不存在")
+    verify_visitor(t.id, body.visitor_id, body.session_token)
+    if body.channel != "widget":
+        raise HTTPException(400, "请刷新客服窗口再试")
+    if len(body.message) > 4000:
+        raise HTTPException(400, "消息太长")
     if not body.message.strip():
         raise HTTPException(400, "消息不能为空")
     if (t.status or "active") != "active":
@@ -1056,12 +1162,10 @@ def widget_chat(request: Request, body: WidgetChatIn, db: Session = Depends(get_
 
     # visitor_id 客户端可控，IP 服务端可控，两个维度一起限。
     # 独立站常挂在 CDN/反代后，优先取 X-Forwarded-For 首段拿到真实访客 IP。
-    forwarded = request.headers.get("x-forwarded-for", "")
-    client_ip = forwarded.split(",", 1)[0].strip() if forwarded else (
-        request.client.host if request.client else "unknown")
+    client_ip = request.client.host if request.client else "unknown"
     # 归属地查询放锁外（有 2 秒超时），绝不持锁打外部 API 拖住其他访客。
     # 带进程内缓存，同一 IP 只查一次；查不到留空，不影响咨询。
-    visitor_country = country_of(client_ip)
+    visitor_country = country_of(client_ip) if os.getenv("CS_ENABLE_IP_GEO") == "1" else ""
     with _write_lock:
         # 月会话配额：统计本自然月会话数，按租户粒度拦截
         if t.conv_limit is not None and t.conv_limit >= 0:
@@ -1132,7 +1236,11 @@ def widget_chat(request: Request, body: WidgetChatIn, db: Session = Depends(get_
     )
 
     with _write_lock:
+        db.expire_all()
         conv = db.query(Conversation).filter(Conversation.id == conv_id).first()
+        if conv.status != "bot":
+            return {"answer":"您的消息已收到，人工客服稍后回复您。","handoff": True,
+                    "conversation_id": conv_id,"reason":"人工已接管","waiting_human":True}
         db.add(Message(conversation_id=conv_id, role="assistant", content=text,
                        source_ids=",".join(map(str, source_ids))))
         conv.status = status
@@ -1156,11 +1264,19 @@ async def ozon_webhook(tenant_key: str, request: Request, db: Session = Depends(
     if not tenant:
         raise HTTPException(404, "租户不存在")
 
+    if tenant.status != "active" or tenant.slug != os.getenv("OZON_TENANT_SLUG"):
+        raise HTTPException(403, "未配置此租户的 Ozon 接入")
     from adapters.ozon import OzonAdapter
 
-    raw = await request.body()
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw.extend(chunk)
+        if len(raw) > 1024*1024:
+            raise HTTPException(413, "webhook payload too large")
+    raw = bytes(raw)
     try:
-        payload = await request.json()
+        import json
+        payload = json.loads(raw)
     except Exception:
         raise HTTPException(400, "非法 JSON")
 
@@ -1203,14 +1319,30 @@ async def whatsapp_webhook(tenant_key: str, request: Request, db: Session = Depe
     if not tenant:
         raise HTTPException(404, "租户不存在")
 
+    if tenant.status != "active" or tenant.slug != os.getenv("WHATSAPP_TENANT_SLUG"):
+        raise HTTPException(403, "未配置此租户的 WhatsApp 接入")
     from adapters.whatsapp import WhatsAppAdapter
 
-    raw = await request.body()
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw.extend(chunk)
+        if len(raw) > 1024*1024:
+            raise HTTPException(413, "webhook payload too large")
+    raw = bytes(raw)
     try:
-        payload = await request.json()
+        import json
+        payload = json.loads(raw)
     except Exception:
         raise HTTPException(400, "非法 JSON")
 
+    phone_id = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
+    if not phone_id or not isinstance(payload, dict):
+        raise HTTPException(403, "WhatsApp phone number not configured")
+    for entry in payload.get("entry", []):
+        for change in entry.get("changes", []):
+            value = change.get("value", {})
+            if value.get("messages") and value.get("metadata", {}).get("phone_number_id") != phone_id:
+                raise HTTPException(403, "WhatsApp tenant phone mismatch")
     adapter = WhatsAppAdapter(db, tenant, {
         "app_secret": os.getenv("WHATSAPP_APP_SECRET", ""),
         "access_token": os.getenv("WHATSAPP_ACCESS_TOKEN", ""),
@@ -1234,12 +1366,20 @@ def serve_widget():
     return Response(path.read_text(encoding="utf-8"), media_type="application/javascript")
 
 
+@app.get("/chat", response_class=HTMLResponse)
+def customer_chat_page(key: str = "", db: Session = Depends(get_db)):
+    if not db.query(Tenant.id).filter(Tenant.widget_key==key,Tenant.status=="active").first():
+        raise HTTPException(404,"客服配置不存在")
+    return HTMLResponse((FRONTEND/"customer-chat.html").read_text(encoding="utf-8"),
+                        headers={"Cache-Control":"no-store"})
+
+
 @app.get("/widget-demo.html", response_class=HTMLResponse)
 def serve_widget_demo():
     path = FRONTEND / "widget-demo.html"
     if not path.exists():
         raise HTTPException(404, "演示页不存在")
-    return HTMLResponse(path.read_text(encoding="utf-8"))
+    return HTMLResponse(path.read_text(encoding="utf-8"), headers={"Cache-Control":"no-store"})
 
 
 @app.get("/admin", response_class=HTMLResponse)
@@ -1248,4 +1388,4 @@ def serve_admin():
     path = FRONTEND / "index.html"
     if not path.exists():
         raise HTTPException(404, "后台页面不存在")
-    return HTMLResponse(path.read_text(encoding="utf-8"))
+    return HTMLResponse(path.read_text(encoding="utf-8"), headers={"Cache-Control":"no-store"})

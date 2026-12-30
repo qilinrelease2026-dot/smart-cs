@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>联系客服 • Smart-CS</title><style>body{font:16px system-ui,-apple-system,sans-serif;margin:0;min-height:100dvh;background:#eef3fb;color:#192a46;display:grid;place-items:center;padding:18px;box-sizing:border-box}main{background:#fff;max-width:500px;padding:32px;border-radius:16px;box-shadow:0 8px 40px #c9d9ef}p{line-height:1.6}button{background:#305de2;color:#fff;border:0;padding:16px;font:inherit;border-radius:12px;width:100%;cursor:pointer}#msg{font-size:14px;color:#4b5b76}</style></head>
+<body><main><h1>联系客服</h1><p>点击下方按钮，即可与店铺在线客服会话。订单相关问题将由人工核验身份，请勿发送密码、验证码或支付卡资料。</p><button id="start" type="button" disabled>打开聊天</button><p id="msg" role="status">加载中…</p><p>Contact support. Internet connection required.</p></main>
+<script>(()=>{const key=new URLSearchParams(location.search).get('key');const btn=document.querySelector('#start');const msg=document.querySelector('#msg');
+const script=document.createElement('script');script.src='/widget.js';script.dataset.key=key;script.onload=()=>{btn.disabled=false;msg.textContent='客服准备就绪'};script.onerror=()=>{msg.textContent='加载失败，请刷新重试'};document.body.append(script);
+btn.onclick=()=>{const widget=document.querySelector('#cs-btn');if(widget)widget.click();else msg.textContent='暂时无法打开，请刷新重试'};
+addEventListener('offline',()=>{msg.textContent='网络已断开'});addEventListener('online',()=>{msg.textContent='网络已恢复'});})();</script></body></html>

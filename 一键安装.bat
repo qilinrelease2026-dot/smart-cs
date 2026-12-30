@@ -36,7 +36,7 @@ powershell -NoProfile -Command "$w=New-Object -ComObject WScript.Shell; $s=$w.Cr
 echo.
 echo ============================================
 echo  DONE. Double-click desktop shortcut "SmartCS" to start.
-echo  Admin: admin / admin123 - change password before going live.
+echo  Admin: admin - initial password in backend/data/admin-initial-password.txt
 echo ============================================
 echo.
 pause

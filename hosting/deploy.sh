@@ -65,7 +65,9 @@ apt-get install -y -qq python3 python3-venv python3-pip nginx certbot python3-ce
 if [[ -d "$DIR/.git" ]]; then
   log "Pulling latest code in $DIR"
   git -C "$DIR" fetch --quiet origin
-  git -C "$DIR" reset --hard "origin/$BRANCH" >/dev/null
+  [[ -z "$(git -C "$DIR" status --porcelain --untracked-files=no)" ]] || fail "Tracked changes exist; back up or commit before deploying"
+  [[ "$(git -C "$DIR" symbolic-ref --short HEAD)" == "$BRANCH" ]] || fail "Checkout branch mismatch"
+  git -C "$DIR" merge --ff-only "origin/$BRANCH" >/dev/null
 else
   log "Cloning $REPO ($BRANCH) into $DIR"
   git clone --quiet --depth 1 --branch "$BRANCH" "$REPO" "$DIR"
@@ -80,18 +82,20 @@ if [[ ! -x .venv/bin/python ]]; then
 fi
 .venv/bin/pip install --quiet --upgrade pip
 .venv/bin/pip install --quiet -r requirements.txt
-.venv/bin/python -c "import sys;sys.path.insert(0,'.');import db;db.init_db();print('[deploy] database ready')"
-
-# secret key: keep existing one on re-run
-SECRET_FILE="$DIR/backend/data/secret.key"
-if [[ ! -f "$SECRET_FILE" ]]; then
-  mkdir -p "$(dirname "$SECRET_FILE")"
-  python3 -c "import secrets;open('$SECRET_FILE','w').write(secrets.token_hex(32))"
-  chmod 600 "$SECRET_FILE"
-  log "Generated a new secret key"
-else
-  log "Keeping existing secret key"
+id smartcs >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin smartcs
+install -d -m 700 -o smartcs -g smartcs "$DIR/backend/data"
+chown -R smartcs:smartcs "$DIR/backend/data"
+# The systemd process initializes the database itself, after loading
+# /etc/smartcs.env, so CS_ADMIN_PASSWORD/CS_DATA_DIR are honored consistently.
+# Never print the password or source the optional environment file as shell code.
+if [[ -e /etc/smartcs.env ]]; then
+  [[ -f /etc/smartcs.env && ! -L /etc/smartcs.env ]] || fail "Configuration file must be a regular file"
+  chown root:root /etc/smartcs.env
+  chmod 600 /etc/smartcs.env
 fi
+
+# Secret-key and admin-password creation are performed by the service
+# under its own account. Preserve any existing data directory on update.
 
 # 4) systemd service
 SERVICE="smartcs"
@@ -103,9 +107,18 @@ After=network.target
 
 [Service]
 Type=simple
-User=root
+User=smartcs
+Group=smartcs
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=$DIR/backend/data
 WorkingDirectory=$DIR/backend
 Environment=PATH=$DIR/backend/.venv/bin
+Environment=PUBLIC_BASE_URL=https://$DOMAIN
+Environment=CS_PORT=$PORT
+EnvironmentFile=-/etc/smartcs.env
 ExecStart=$DIR/backend/.venv/bin/uvicorn main:app --host 127.0.0.1 --port $PORT
 Restart=always
 RestartSec=3
@@ -156,7 +169,8 @@ fi
 cat > /etc/nginx/snippets/smartcs_proxy.conf <<'EOF'
 proxy_set_header Host $host;
 proxy_set_header X-Real-IP $remote_addr;
-proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-For $remote_addr;
+client_max_body_size 3m;
 proxy_set_header X-Forwarded-Proto $scheme;
 proxy_http_version 1.1;
 proxy_read_timeout 120s;
@@ -226,9 +240,9 @@ cat <<EOF
 
 $(printf '\033[1;32m[done]\033[0m') SmartCS deployed.
   Landing page : https://$DOMAIN/$( [[ "$LANDING" == "sub" ]] && echo 'go/' || true )
-  Admin console: https://$DOMAIN/admin   (default admin / admin123 — CHANGE IT)
+  Admin console: https://$DOMAIN/admin   (password set by CS_ADMIN_PASSWORD, otherwise generated in data/admin-initial-password.txt)
   Mobile       : https://$DOMAIN/mobile
 
-Next: log into /admin, change the default password, then create a store and
+Next: log into /admin, use the generated setup password, then create a store and
 paste the widget key into the seller's website. See DEPLOY.md for details.
 EOF

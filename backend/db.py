@@ -9,12 +9,12 @@ from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy import (Boolean, Column, DateTime, Float, ForeignKey, Integer,
-                        String, Text, create_engine)
+                        String, Text, create_engine, text)
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
-DATA_DIR.mkdir(exist_ok=True)
+DATA_DIR = Path(os.getenv("CS_DATA_DIR", str(BASE_DIR / "data")))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DATA_DIR / 'smartcs.db'}")
 engine = create_engine(
@@ -133,7 +133,7 @@ class Order(Base):
     tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False, index=True)
     order_no = Column(String(64), nullable=False, index=True)      # 订单号
     customer_ref = Column(String(64), default="", index=True)      # 买家标识：手机号/会员ID/下单手机号
-    customer_name = Column(String(50), default="")                 # 称呼，如"王女士"
+    customer_name = Column(String(50), default="")  # 虚构演示称呼，例如 DEMO-CUSTOMER
     items = Column(Text, default="")                               # 商品摘要
     status = Column(String(30), default="")                        # 订单状态：待发货/已发货/已签收/退款中等
     amount = Column(String(30), default="")                        # 金额
@@ -208,11 +208,37 @@ def verify_password(password: str, hashed: str) -> bool:
         return False
 
 
+def bootstrap_password() -> str:
+    configured = os.getenv("CS_ADMIN_PASSWORD", "")
+    if configured:
+        if not 12 <= len(configured.encode("utf-8")) <= 72 or configured in ("admin123", "password1234"):
+            raise ValueError("CS_ADMIN_PASSWORD must be 12–72 bytes and not a known default")
+        return configured
+    secret_path = DATA_DIR / "admin-initial-password.txt"
+    if not secret_path.exists():
+        try:
+            fd = os.open(secret_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(secrets.token_urlsafe(24))
+        except FileExistsError:
+            pass
+    return secret_path.read_text(encoding="utf-8").strip()
+
+
 def seed_demo():
     """首次启动种一个演示租户，开箱即可体验。"""
     db = SessionLocal()
     try:
         if db.query(Tenant).count() > 0:
+            # Database-scoped migration marker, so bcrypt scans occur only once.
+            db.execute(text("CREATE TABLE IF NOT EXISTS cs_migrations (version VARCHAR(100) PRIMARY KEY)"))
+            migrated = db.execute(text("SELECT version FROM cs_migrations WHERE version='bootstrap-v2'")).first()
+            if not migrated:
+                for user in db.query(User).all():
+                    if verify_password("admin123", user.password_hash):
+                        user.password_hash = hash_password(bootstrap_password() if user.platform_admin else secrets.token_urlsafe(32))
+                db.execute(text("INSERT INTO cs_migrations(version) VALUES ('bootstrap-v2')"))
+            db.commit()
             return
         tenant = Tenant(
             name="演示店铺",
@@ -226,7 +252,7 @@ def seed_demo():
         db.add(User(
             tenant_id=tenant.id,
             username="admin",
-            password_hash=hash_password("admin123"),
+            password_hash=hash_password(bootstrap_password()),
             role="owner",
             platform_admin=True,   # 演示账号即平台超管，可开新号/改套餐
         ))
@@ -245,6 +271,8 @@ def seed_demo():
         ]
         for q, a, c in demo_kb:
             db.add(Knowledge(tenant_id=tenant.id, question=q, answer=a, category=c))
+        db.execute(text("CREATE TABLE IF NOT EXISTS cs_migrations (version VARCHAR(100) PRIMARY KEY)"))
+        db.execute(text("INSERT INTO cs_migrations(version) VALUES ('bootstrap-v2')"))
         db.commit()
     finally:
         db.close()
@@ -258,24 +286,24 @@ def seed_demo_orders():
         if not demo or db.query(Order).filter(Order.tenant_id == demo.id).count() > 0:
             return
         demo_orders = [
-            dict(order_no="SO20261213001", customer_ref="13800138000",
-                 customer_name="王女士", items="铝合金脱模剂 5L × 2桶",
+            dict(order_no='DEMO-ORDER-001', customer_ref='DEMO-CUSTOMER-001',
+                 customer_name='虚构测试买家 1', items="铝合金脱模剂 5L × 2桶",
                  status="已发货", amount="286.00", logistics="圆通速递",
-                 tracking_no="YT8765432109", placed_at="2026-12-13 10:24",
-                 address="广东省惠州市博罗县罗阳镇XX路1号", address_log="",
-                 note="客户要求周末送达，已选加急"),
-            dict(order_no="SO20261214008", customer_ref="13900139000",
-                 customer_name="李先生", items="混凝土脱模剂 20L × 1桶",
+                 tracking_no='DEMO-NOT-A-SHIPMENT-001', placed_at="2026-12-13 10:24",
+                 address='DEMO ONLY（虚构地址，不可用于配送）', address_log="",
+                 note='虚构演示订单，不含真实客户信息'),
+            dict(order_no='DEMO-ORDER-002', customer_ref='DEMO-CUSTOMER-002',
+                 customer_name='虚构测试买家 2', items="混凝土脱模剂 20L × 1桶",
                  status="待发货", amount="520.00", logistics="",
-                 tracking_no="", placed_at="2026-12-14 09:05",
-                 address="广东省东莞市松山湖XX大道2号", address_log="",
-                 note="开票信息待客户补充税号"),
-            dict(order_no="SO20261209033", customer_ref="13700137000",
-                 customer_name="张女士", items="脱模剂试用装 1L × 1瓶",
+                 tracking_no='', placed_at="2026-12-14 09:05",
+                 address='DEMO ONLY（虚构地址，不可用于配送）', address_log="",
+                 note='虚构演示订单，不含真实客户信息'),
+            dict(order_no='DEMO-ORDER-003', customer_ref='DEMO-CUSTOMER-003',
+                 customer_name='虚构测试买家 3', items="脱模剂试用装 1L × 1瓶",
                  status="已签收", amount="39.00", logistics="圆通速递",
-                 tracking_no="YT1234567890", placed_at="2026-12-09 15:40",
-                 address="广东省广州市天河区XX街3号", address_log="",
-                 note="签收后咨询过使用方法"),
+                 tracking_no='DEMO-NOT-A-SHIPMENT-003', placed_at="2026-12-09 15:40",
+                 address='DEMO ONLY（虚构地址，不可用于配送）', address_log="",
+                 note='虚构演示订单，不含真实客户信息'),
         ]
         for o in demo_orders:
             db.add(Order(tenant_id=demo.id, **o))

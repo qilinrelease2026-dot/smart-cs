@@ -47,7 +47,7 @@ python -m venv .venv
 .venv/Scripts/python.exe -m uvicorn main:app --host 0.0.0.0 --port 8765
 ```
 
-打开 `http://localhost:8765/admin`，演示账号 `admin` / `admin123`。
+打开 `http://localhost:8765/admin`，演示账号 `admin` / `首次启动生成的独立密码（backend/data/admin-initial-password.txt）`。
 
 - 不设 `ZHIPUAI_API_KEY` 也能跑（自动降级为知识召回应答），核心功能可测。
 - 配置示例见 `.env.example`；**不要把真实密钥、`.env`、`backend/data/` 提交进来**（`.gitignore` 已排除）。

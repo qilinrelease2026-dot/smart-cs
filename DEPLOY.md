@@ -1,3 +1,6 @@
+> 候选版本：请先备份数据库、验证完整回归并确认部署域名。生产守护进程必须使用低权限专用用户。首次部署前创建用户：
+> `sudo useradd --system --no-create-home --shell /usr/sbin/nologin smartcs`；创建 backend/data 并赋予该用户权限（700）。只允许该目录写入。旧部署不得覆盖未提交的代码改动。以下步骤需在合成数据测试环境验证后才用于生产。
+
 # 云服务器部署指南 —— 手机在外面随时能用，电脑可以关
 
 这份文档解决一个问题：**客服下班只带手机，电脑关机，手机照样能进后台。**
@@ -67,18 +70,20 @@ scp -r ./smart-cs root@1.2.3.4:/opt/
 ls /opt/smart-cs/backend/main.py
 ```
 
-## 第 5 步：建虚拟环境、装依赖、初始化数据库
+## 第 5 步：建虚拟环境、装依赖、设置服务权限
 
 ```bash
 cd /opt/smart-cs/backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python3 -c "import sys;sys.path.insert(0,'.');import db;db.init_db();print('DB ready')"
+id smartcs >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin smartcs
+install -d -m 700 -o smartcs -g smartcs /opt/smart-cs/backend/data
+chown -R smartcs:smartcs /opt/smart-cs/backend/data
 ```
 
-> 智谱 Key 可先不填，系统会用知识召回降级应答。要填就 `export ZHIPUAI_API_KEY=你的key`，
-> 或写进 `/opt/smart-cs/backend/.env`（参考 `.env.example`）。
+> 不要在此步骤初始化数据库。首次启动 systemd 服务时才加载环境并初始化。
+> 智谱 Key 可先不填，系统会用知识召回降级应答。需要配置时，只在服务器本地建立并编辑 root 持有、权限 600 的 `/etc/smartcs.env`；写入 `ZHIPUAI_API_KEY=...`（参考 `.env.example`）。需要自定义首次管理员口令时同样在此文件设置 `CS_ADMIN_PASSWORD`，不得将密钥或口令放在命令历史、日志或聊天中。
 
 ## 第 6 步：用 systemd 让它开机自启、崩了自动拉起
 
@@ -92,9 +97,16 @@ After=network.target
 
 [Service]
 Type=simple
-User=root
+User=smartcs
+Group=smartcs
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/smart-cs/backend/data
 WorkingDirectory=/opt/smart-cs/backend
 Environment=PATH=/opt/smart-cs/backend/.venv/bin
+Environment=PUBLIC_BASE_URL=https://你的域名
+EnvironmentFile=-/etc/smartcs.env
 ExecStart=/opt/smart-cs/backend/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8765
 Restart=always
 RestartSec=3
@@ -167,7 +179,7 @@ certbot renew                  # 手动续证书（其实会自动）
 
 ## 安全提醒（别省）
 
-1. **改默认密码**：装好后第一件事登录后台，把 `admin / admin123` 改掉。
+1. **使用唯一初始口令**：部署时设置强随机 `CS_ADMIN_PASSWORD`，否则由服务在 `backend/data/admin-initial-password.txt` 生成专属随机口令；不要公开此文件。
 2. **不要关 HTTPS**：客户在公网输账号密码，走 HTTP 等于裸奔。
 3. **定期备份数据库**：数据库在 `/opt/smart-cs/backend/data/`，打包丢到别处即可。
 4. **密钥别传 GitHub**：`backend/data/secret.key` 和 `.db` 已在 `.gitignore` 排除。
@@ -181,6 +193,8 @@ certbot renew                  # 手动续证书（其实会自动）
 | 手机打不开 | 服务器安全组 443 是否放行、域名解析是否生效、`systemctl status smartcs` |
 | 证书报错 | `certbot renew --dry-run` 看报错；域名必须已解析到本机 |
 | 502 Bad Gateway | uvicorn 没起来：`journalctl -u smartcs -f` 看日志 |
-| 登录进不去 | 数据库是否初始化（第 5 步）、密码是否被改过 |
+| 登录进不去 | 第 6 步服务是否正常初始化、首次管理员口令或配置口令是否正确 |
 
 还不行就发邮件到 **majiaao@kylinmake.cn**，把上面命令的输出截图一起发，一般当天回。
+
+生产部署时，由 systemd 服务读取仅 root 可读的 `/etc/smartcs.env`（600），并在其专用账户下初始化数据库；禁止先以 root 或其他环境启动初始化。默认数据目录为 backend/data。如未设置 CS_ADMIN_PASSWORD，管理员初始随机口令保存在该数据目录的 admin-initial-password.txt，仅服务账户或 root 在服务器本地读取；不要将其复制到日志、公开页面或聊天。自定义 CS_DATA_DIR 时须同时配置 systemd ReadWritePaths 和目录权限。
