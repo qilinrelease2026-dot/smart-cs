@@ -613,6 +613,7 @@
       <div class="page" id="page-conversations">
         <h2>会话记录</h2>
         <div class="subtitle">所有访客咨询与客服答复，随时可查、可接管。</div>
+        <p class="hint" id="waMode" role="status"></p>
         <div class="conv-layout">
           <div class="conv-list" id="convList"><div class="empty">暂无会话</div></div>
           <div>
@@ -620,10 +621,10 @@
             <div id="agentReplyBox" style="display:none;margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px">
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap">
                 <span class="status-pill human" id="agentStatus">人工已接管</span>
-                <span class="hint" style="margin:0;flex:1">你发的每条消息，访客挂件会立即收到；AI 不会再插嘴。</span>
+                <span class="hint" id="agentHint" style="margin:0;flex:1" role="status"></span>
               </div>
               <div style="display:flex;gap:8px">
-                <input id="agentReplyInput" placeholder="输入回复内容，回车发送…" onkeydown="if(event.key==='Enter')sendAgentReply()">
+                <input id="agentReplyInput" maxlength="2000" placeholder="输入回复内容，回车发送…" onkeydown="if(event.key==='Enter')sendAgentReply()">
                 <button class="btn" id="agentSendBtn" onclick="sendAgentReply()">发送回复</button>
               </div>
               <button class="btn ghost sm" id="agentCloseBtn" style="margin-top:10px" onclick="closeCurrentConv()">结束本次会话</button>
@@ -836,6 +837,8 @@ async function loadAll(){
   document.getElementById('sToday').textContent = stats.today_conversations;
   document.getElementById('sMsg').textContent = stats.messages;
   TENANT = me;
+  const modeLabel={off:'本店未配置',receive:'仅接收',manual:'人工回复',auto:'自动回复与人工接管'};
+  document.getElementById('waMode').textContent='WhatsApp 配置 · '+(modeLabel[me.whatsapp_mode]||'未知')+'。实际收发请以平台回执为准。';
   const origin = location.origin;
   // 手机扫码地址跟随当前端口，避免写死 8765 导致换端口后打不开
   const mobileUrl = document.getElementById('mobileUrl');
@@ -991,25 +994,43 @@ async function loadConvs(){
       <div class="meta">${esc(c.channel)} · ${c.country?esc(c.country)+' · ':''}${c.client_ip?esc(c.client_ip)+' · ':''}${esc(c.updated_at.slice(5,16))}</div>
     </div>`).join('');
 }
+let waControl=null, opening=0;
+const deliveryNames={pending:'提交中，勿重发',accepted:'平台已受理，待回执',sent:'已发出',delivered:'已送达',read:'已读',failed:'发送失败',unknown:'结果未知，请到官方平台核查'};
 async function openConv(id){
+  const turn=++opening;
+  waControl=null;
+  document.getElementById('agentReplyBox').style.display='none';
+  if(CURRENT_CONV!==id) document.getElementById('agentReplyInput').value='';
   CURRENT_CONV=id; await loadConvs();
+  if(turn!==opening) return;
+  const conv=CONVS.find(c=>c.id===id);
+  if(!conv) return;
+  const wa=conv.channel==='whatsapp'?await api('/api/conversations/'+id+'/whatsapp'):null;
   const msgs=await api('/api/conversations/'+id+'/messages');
+  if(turn!==opening) return;
+  waControl=wa;
   const el=document.getElementById('chatBox');
   el.innerHTML = msgs.length ? msgs.map(m=>{
     const who = m.role==='human' ? '🧑‍💼 人工：' : (m.role==='sys' ? '' : (m.role==='user'?'访客：':'AI：'));
-    return `<div class="msg ${m.role}">${who}${esc(m.content)}</div>`;
+    const receipt=deliveryNames[m.delivery];
+    return `<div class="msg ${m.role}">${who}${esc(m.content)}${receipt?'<div class="hint">'+receipt+'</div>':''}</div>`;
   }).join('') : '<div class="empty">暂无消息</div>';
   el.scrollTop = el.scrollHeight;
   // 显示人工回复框（接管按钮常驻，让坐席随时能介入）
   const box=document.getElementById('agentReplyBox');
   box.style.display='block';
-  const conv=CONVS.find(c=>c.id===id);
   const isHuman=conv && conv.status==='human';
   const isClosed=conv && conv.status==='closed';
-  document.getElementById('agentReplyInput').disabled=!!isClosed;
-  document.getElementById('agentSendBtn').disabled=!!isClosed;
+  const disabled=!!(isClosed || wa?.blocked);
+  document.getElementById('agentReplyInput').disabled=disabled;
+  document.getElementById('agentSendBtn').disabled=disabled;
+  document.getElementById('agentSendBtn').textContent=wa?'确认并回复 WhatsApp':'发送回复';
+  document.getElementById('agentCloseBtn').textContent=wa?'仅在本地结案':'结束本次会话';
+  document.getElementById('agentHint').textContent=wa
+    ? wa.blocked || '原文发至 WhatsApp，不自动翻译。回复截止 '+new Date(wa.window_end*1000).toLocaleString()
+    : '人工回复后，AI 将停止接待此会话。';
   document.getElementById('agentCloseBtn').hidden=!!isClosed;
-  if(conv && conv.channel !== 'widget'){
+  if(conv.channel !== 'widget' && !wa?.can_manage){
     box.style.display='none';
     const notice = document.createElement('p'); notice.textContent='该渠道后台人工发送暂不可用，请用平台官方客户端回复。'; notice.setAttribute('role','status'); el.appendChild(notice); return;
   }
@@ -1034,22 +1055,33 @@ async function takeoverConv(){
 }
 async function closeCurrentConv(){
   const id=CURRENT_CONV;
-  if(!id || !confirm('结束本次会话？历史记录会保留，客户端可再次发起新的咨询。')) return;
+  if(!id || !confirm(waControl?'仅在本地结束此次咨询？不会通知客户或更改 WhatsApp 官方状态。':'结束本次会话？历史记录会保留，客户端可再次发起新的咨询。')) return;
   try{
     await api('/api/conversations/'+id+'/close',{method:'POST'});
-    await openConv(id);toast('会话已结束');
+    if(id===CURRENT_CONV) await openConv(id);
+    toast('会话已结束');
   }catch(e){toast(e.message);}
 }
 async function sendAgentReply(){
-  if(!CURRENT_CONV) return;
+  const id=CURRENT_CONV, wa=waControl, turn=opening;
+  const button=document.getElementById('agentSendBtn');
   const input=document.getElementById('agentReplyInput');
+  const conv=CONVS.find(c=>c.id===id);
   const val=input.value.trim();
-  if(!val){ return; }
+  if(!conv || button.disabled || !val || !['widget','whatsapp'].includes(conv.channel)) return;
+  if(conv.channel==='whatsapp' && (!wa?.can_manage || wa.blocked ||
+      !confirm('即将通过 WhatsApp 真正发给 +'+conv.visitor_id+'。确认发送以下原文？\n\n'+val))) return;
+  button.disabled=true;
+  input.disabled=true;
   try{
-    await api('/api/conversations/'+CURRENT_CONV+'/reply',{method:'POST',body:{content:val}});
-    input.value=''; await openConv(CURRENT_CONV);
-    toast('已发给访客');
-  }catch(e){ toast(e.message); }
+    const body=wa?{content:val,reply_to:wa.reply_to,confirm_send:true}:{content:val};
+    await api('/api/conversations/'+id+(wa?'/whatsapp':'/reply'),{method:'POST',body});
+    if(turn===opening) input.value='';
+    toast(wa?'平台已受理，请等待回执':'已发给访客');
+  }catch(e){ toast(wa?e.message+' 请核对最新状态后再操作。':e.message); }
+  finally {
+    if(turn===opening) await openConv(id).catch(e=>toast(e.message));
+  }
 }
 async function saveSettings(){
   try{

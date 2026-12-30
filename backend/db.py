@@ -183,6 +183,30 @@ class Message(Base):
     conversation = relationship("Conversation", back_populates="messages")
 
 
+class WhatsAppRecord(Base):
+    """Signed incoming event or a reserved reply. Retained across retries/restarts."""
+    __tablename__ = "whatsapp_records"
+
+    message_id = Column(Integer, ForeignKey("messages.id"), primary_key=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
+    phone_id = Column(String(32), nullable=False)
+    contact = Column(String(20), nullable=False)
+    provider_id = Column(String(512), unique=True)
+    inbound_at = Column(Integer)  # Meta UTC seconds. NULL for replies.
+    reply_key = Column(String(64), unique=True)  # one reply per role and incoming message
+    state = Column(String(16), nullable=False)
+
+
+class WhatsAppEarlyReceipt(Base):
+    """Transient signed status for an exact pending reservation, never a send job."""
+    __tablename__ = "whatsapp_early_receipts"
+
+    reservation_id = Column(Integer, ForeignKey("whatsapp_records.message_id"), primary_key=True)
+    provider_id = Column(String(512), primary_key=True)
+    state = Column(String(16), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=now, index=True)
+
+
 class RateEvent(Base):
     """限流事件落库，让多进程 / 多实例共享计数。
 

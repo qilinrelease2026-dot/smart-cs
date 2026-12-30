@@ -90,7 +90,7 @@ Both the console and the widget are mobile-friendly: single-column narrow layout
 | Store settings | ✅ | Greeting, fallback text, thresholds, rate limits — all live-editable |
 | Standalone-site widget | ✅ | Self-contained `widget.js`, paste one line |
 | Marketplace adapters | 🟡 Skeleton | `backend/adapters/base.py` contract + integration docs |
-| WhatsApp translation + auto-reply | ✅ | Meta official Cloud API: Chinese/English/Russian text & voice auto-translation and replies, explicit AI label; requires the operator's own Meta authorization |
+| [WhatsApp Business inbox](WHATSAPP_INBOX.zh-CN.md) | Local fixtures tested | Receive-only by default. Sending requires a separate opt-in and authorized Meta configuration. |
 | Plans & quotas | ✅ | Four tiers; seat / auto-reply / conversation limits per tier, blocked automatically when exceeded |
 | Platform account provisioning | ✅ | Super admin creates stores, changes plans, enables/disables |
 | Seat management | ✅ | Each store can open multiple agent seats with independent logins; the owner doesn't occupy a seat |

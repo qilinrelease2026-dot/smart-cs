@@ -1,9 +1,7 @@
 """Synthetic isolated API regression for the onboarding/customer close loop."""
-import os,tempfile,unittest
-from pathlib import Path
+import os,unittest
 from urllib.parse import urlsplit,parse_qs
-tmp=tempfile.TemporaryDirectory()
-os.environ.update(CS_DATA_DIR=tmp.name,DATABASE_URL="sqlite:///"+str(Path(tmp.name)/"test.db"),CS_ADMIN_PASSWORD="Onboarding-Test-Only-Password",CS_ENABLE_IP_GEO="0",PUBLIC_BASE_URL="https://support.example.test",ZHIPUAI_API_KEY="")
+import support_fixture  # Configure the temporary database before importing main.
 from fastapi.testclient import TestClient
 from main import app
 from db import SessionLocal, Conversation

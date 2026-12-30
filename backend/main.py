@@ -19,10 +19,10 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 import logging
-from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool
 from sqlalchemy import func
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
@@ -31,6 +31,9 @@ from db import (DATA_DIR, Conversation, Knowledge, Message, Order, PLANS, Sessio
                 Tenant, User, init_db, verify_password, hash_password)
 from llm import answer, handoff_reason, retrieve as kb_retrieve, ZHIPU_API_KEY
 from geo import country_of
+from adapters import whatsapp_inbox
+from db import WhatsAppRecord
+from starlette.concurrency import run_in_threadpool
 from mobile import router as mobile_router, public_base
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -403,6 +406,7 @@ def me(request: Request, db: Session = Depends(get_db)):
             "show_ai_label": t.show_ai_label if t.show_ai_label is not None else True,
             "username": u.username, "role":u.role, "is_platform_admin": bool(u.platform_admin),
             "role": u.role}
+    data["whatsapp_mode"] = whatsapp_inbox.mode() if whatsapp_inbox.bound_phone(t) else "off"
     data["quota"] = _quota(db, t)
     return data
 
@@ -784,17 +788,19 @@ def get_messages(conv_id: int, request: Request, db: Session = Depends(get_db)):
                                          Conversation.tenant_id == t.id).first()
     if not conv:
         raise HTTPException(404, "会话不存在")
-    msgs = db.query(Message).filter(Message.conversation_id == conv_id)\
-        .order_by(Message.created_at.asc()).all()
-    return [{"role": m.role, "content": m.content,
-             "source_ids": m.source_ids, "created_at": str(m.created_at)} for m in msgs]
+    msgs = db.query(Message, WhatsAppRecord.state).outerjoin(WhatsAppRecord).filter(
+        Message.conversation_id == conv_id).order_by(Message.created_at, Message.id).all()
+    return [{"role": m.role, "content": m.content, "delivery": state,
+             "source_ids": m.source_ids, "created_at": str(m.created_at)} for m, state in msgs]
 
 
-def _widget_conversation(db: Session, tenant_id: int, conv_id: int):
+def _managed_conversation(db: Session, tenant_id: int, conv_id: int, *, widget_only=False):
     conv = db.query(Conversation).filter(Conversation.id == conv_id,
                                          Conversation.tenant_id == tenant_id).first()
     if not conv:
         raise HTTPException(404, "会话不存在")
+    if not widget_only and conv.channel == "whatsapp" and whatsapp_inbox.controls(db, conv)["can_manage"]:
+        return conv
     if conv.channel != "widget":
         raise HTTPException(409, "此渠道尚未接入后台会话操作，请使用平台官方客户端。")
     return conv
@@ -806,7 +812,7 @@ def takeover_conversation(conv_id: int, request: Request, db: Session = Depends(
     tenant_id = current_tenant(request, db).id
     with _write_lock:
         db.expire_all()
-        conv = _widget_conversation(db, tenant_id, conv_id)
+        conv = _managed_conversation(db, tenant_id, conv_id)
         if conv.status == "closed":
             raise HTTPException(409, "该会话已结束；访客可以发起新的咨询。")
         if conv.status != "human":
@@ -831,7 +837,7 @@ def agent_reply(conv_id: int, body: AgentReplyIn, request: Request,
         raise HTTPException(400, "回复内容不能为空")
     with _write_lock:
         db.expire_all()
-        conv = _widget_conversation(db, tenant_id, conv_id)
+        conv = _managed_conversation(db, tenant_id, conv_id, widget_only=True)
         if conv.status == "closed":
             raise HTTPException(409, "该会话已结束；请勿重复回复。")
         conv.status = "human"
@@ -849,7 +855,10 @@ def close_conversation(conv_id: int, request: Request, db: Session = Depends(get
     tenant_id = current_tenant(request, db).id
     with _write_lock:
         db.expire_all()
-        conv = _widget_conversation(db, tenant_id, conv_id)
+        conv = _managed_conversation(db, tenant_id, conv_id)
+        if conv.channel == "whatsapp" and db.query(WhatsAppRecord).join(Message).filter(
+                Message.conversation_id == conv.id, WhatsAppRecord.state == "pending").first():
+            raise HTTPException(409, "消息提交中，请先核实发送状态。")
         if conv.status != "closed":
             conv.status = "closed"
             db.add(Message(conversation_id=conv_id, role="sys",
@@ -1348,67 +1357,61 @@ async def ozon_webhook(tenant_key: str, request: Request, db: Session = Depends(
     return result
 
 
-@app.get("/api/adapter/whatsapp/webhook/{tenant_key}")
-async def whatsapp_webhook_verify(tenant_key: str, request: Request):
-    """Meta Cloud API webhook 首次订阅校验握手。
+@app.get("/api/conversations/{conv_id}/whatsapp")
+def whatsapp_status(conv_id: int, request: Request, db: Session = Depends(get_db)):
+    tenant = current_tenant(request, db)
+    conv = db.query(Conversation).filter_by(id=conv_id, tenant_id=tenant.id, channel="whatsapp").first()
+    if not conv:
+        raise HTTPException(404, "会话不存在")
+    return whatsapp_inbox.controls(db, conv)
 
-    Meta 订阅时会带 hub.mode=subscribe & hub.verify_token & hub.challenge 访问此 GET，
-    token 匹配时原样返回 challenge，否则 403。verify_token 走环境变量，无硬编码。
-    """
+
+class WhatsAppReply(BaseModel):
+    reply_to: int
+    content: str
+    confirm_send: StrictBool = False
+
+
+@app.post("/api/conversations/{conv_id}/whatsapp")
+def whatsapp_reply(conv_id: int, body: WhatsAppReply, request: Request, db: Session = Depends(get_db)):
+    tenant = current_tenant(request, db)
+    conv = db.query(Conversation).filter_by(id=conv_id, tenant_id=tenant.id, channel="whatsapp").first()
+    if not conv:
+        raise HTTPException(404, "会话不存在")
+    if not body.confirm_send:
+        raise HTTPException(409, "须先确认回复的客户与内容。")
+    if not check_rate(db, f"whatsapp-agent:{tenant.id}:{conv.visitor_id}", tenant.rate_limit_per_min):
+        raise HTTPException(429, "发送过于频繁，请稍后核实会话。")
+    return whatsapp_inbox.reply(db, conv, body.reply_to, body.content.strip(), _write_lock)
+
+
+@app.get("/api/adapter/whatsapp/webhook/{tenant_key}")
+def whatsapp_webhook_verify(tenant_key: str, request: Request, db: Session = Depends(get_db)):
     expected = os.getenv("WHATSAPP_VERIFY_TOKEN", "")
-    mode = request.query_params.get("hub.mode", "")
-    token = request.query_params.get("hub.verify_token", "")
-    challenge = request.query_params.get("hub.challenge", "")
-    if mode == "subscribe" and expected and token == expected:
-        return Response(content=challenge, media_type="text/plain")
+    params = request.query_params
+    tenant = db.query(Tenant).filter_by(widget_key=tenant_key).first()
+    if (tenant and whatsapp_inbox.bound_phone(tenant) and params.get("hub.mode") == "subscribe"
+            and expected and hmac.compare_digest(params.get("hub.verify_token", "").encode(), expected.encode())
+            and params.get("hub.challenge")):
+        return Response(content=params["hub.challenge"], media_type="text/plain")
     raise HTTPException(403, "webhook 校验失败")
 
 
 @app.post("/api/adapter/whatsapp/webhook/{tenant_key}")
-async def whatsapp_webhook(tenant_key: str, request: Request, db: Session = Depends(get_db)):
-    """WhatsApp 消息回调：外语/语音 -> 翻译 -> 统一应答 -> 回译 -> 官方回写。
-
-    tenant_key 是租户随机 widget_key；生产必须配置 WHATSAPP_APP_SECRET 开启 HMAC 验签。
-    凭据（access token / phone number id）由使用者在 Meta Business 后台自行申请并配置。
-    """
-    tenant = db.query(Tenant).filter(Tenant.widget_key == tenant_key).first()
+async def whatsapp_webhook(tenant_key: str, request: Request, background: BackgroundTasks,
+                           db: Session = Depends(get_db)):
+    if len(request.headers.getlist("x-hub-signature-256")) != 1:
+        raise HTTPException(403, "需要唯一 WhatsApp 签名")
+    tenant = db.query(Tenant).filter_by(widget_key=tenant_key).first()
     if not tenant:
         raise HTTPException(404, "租户不存在")
-
-    if tenant.status != "active" or tenant.slug != os.getenv("WHATSAPP_TENANT_SLUG"):
-        raise HTTPException(403, "未配置此租户的 WhatsApp 接入")
-    from adapters.whatsapp import WhatsAppAdapter
-
     raw = bytearray()
     async for chunk in request.stream():
-        raw.extend(chunk)
-        if len(raw) > 1024*1024:
+        if len(raw) + len(chunk) > 1024 * 1024:
             raise HTTPException(413, "webhook payload too large")
-    raw = bytes(raw)
-    try:
-        import json
-        payload = json.loads(raw)
-    except Exception:
-        raise HTTPException(400, "非法 JSON")
-
-    phone_id = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
-    if not phone_id or not isinstance(payload, dict):
-        raise HTTPException(403, "WhatsApp phone number not configured")
-    for entry in payload.get("entry", []):
-        for change in entry.get("changes", []):
-            value = change.get("value", {})
-            if value.get("messages") and value.get("metadata", {}).get("phone_number_id") != phone_id:
-                raise HTTPException(403, "WhatsApp tenant phone mismatch")
-    adapter = WhatsAppAdapter(db, tenant, {
-        "app_secret": os.getenv("WHATSAPP_APP_SECRET", ""),
-        "access_token": os.getenv("WHATSAPP_ACCESS_TOKEN", ""),
-        "phone_number_id": os.getenv("WHATSAPP_PHONE_NUMBER_ID", ""),
-    })
-    headers = {k.lower(): v for k, v in request.headers.items()}
-    result = adapter.handle(payload, headers=headers, body=raw)
-    if not result.get("ok"):
-        raise HTTPException(403, str(result.get("error", "处理失败")))
-    return result
+        raw.extend(chunk)
+    return await run_in_threadpool(whatsapp_inbox.receive, db, tenant, dict(request.headers),
+                                   bytes(raw), _write_lock, check_rate, background)
 
 
 # ---------------- 静态资源 ----------------
